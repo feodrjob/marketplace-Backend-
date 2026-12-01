@@ -7,6 +7,7 @@ COPY gradle/ gradle/
 COPY settings.gradle build.gradle gradle.properties ./
 COPY catalog/ catalog/
 COPY auth/build.gradle auth/build.gradle
+COPY media/build.gradle media/build.gradle
 
 RUN --mount=type=cache,target=/root/.gradle \
     JAVA_TOOL_OPTIONS="-Djava.net.preferIPv4Stack=true" ./gradlew --no-daemon :catalog:bootJar

@@ -1,14 +1,36 @@
 server:
   port: ${SERVER_PORT:8082}
 
+media:
+  cors:
+    allowed-origins: ${MEDIA_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+  jwt:
+    secret: ${AUTH_JWT_SECRET:marketplace-auth-default-secret-key-for-development-32bytes!}
+  storage:
+    endpoint: ${MEDIA_S3_ENDPOINT:http://localhost:9000}
+    public-endpoint: ${MEDIA_S3_PUBLIC_ENDPOINT:http://localhost:9000}
+    access-key: ${MEDIA_S3_ACCESS_KEY:minioadmin}
+    secret-key: ${MEDIA_S3_SECRET_KEY:minioadmin}
+    bucket: ${MEDIA_S3_BUCKET:marketplace-media}
+    initialize-bucket: ${MEDIA_S3_INITIALIZE_BUCKET:false}
+  catalog:
+    base-url: ${MEDIA_CATALOG_BASE_URL:http://localhost:8083}
+    internal-token: ${MEDIA_CATALOG_INTERNAL_TOKEN:}
+
 spring:
   servlet:
     multipart:
       enabled: false
-
-media:
-  jwt:
-    secret: ${AUTH_JWT_SECRET:marketplace-auth-default-secret-key-for-development-32bytes!}
+  application:
+    name: media-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/marketplace}
+    username: ${SPRING_DATASOURCE_USERNAME:marketplace}
+    password: ${SPRING_DATASOURCE_PASSWORD:marketplace}
+  flyway:
+    schemas: media
+    default-schema: media
+    locations: classpath:db/migration
 
 springdoc:
   api-docs:

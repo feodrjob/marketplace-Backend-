@@ -17,5 +17,5 @@ JWT проверяется локально по подписи, issuer `marketp
 Все ожидаемые ошибки используют `application/problem+json`.
 
 Контракт: `/v3/api-docs`, `/v3/api-docs.yaml`, `/swagger-ui.html`.
-Проверка веб-слоя без Docker: `.\gradlew.bat :media:test`.
+Проверка веб-слоя без Docker: `.\gradlew.bat :media:test --tests media.web.MediaControllerTest`.
 Тесты используют настоящий HTTP-сервер и security, подменяя только порт бизнес-слоя.
