@@ -1,0 +1,20 @@
+server:
+  port: ${SERVER_PORT:8082}
+
+spring:
+  servlet:
+    multipart:
+      enabled: false
+
+media:
+  jwt:
+    secret: ${AUTH_JWT_SECRET:marketplace-auth-default-secret-key-for-development-32bytes!}
+
+springdoc:
+  api-docs:
+    version: OPENAPI_3_1
+  packages-to-scan: media.web.controller
+  paths-to-match: /api/v1/media/**
+  override-with-generic-response: false
+  swagger-ui:
+    disable-swagger-default-url: true
