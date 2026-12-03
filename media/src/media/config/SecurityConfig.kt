@@ -1,0 +1,54 @@
+package media.config
+
+import media.web.dto.ProblemResponse
+import media.web.security.JwtAuthenticationFilter
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+import org.springframework.beans.factory.annotation.Value
+import org.springframework.security.config.Customizer
+import org.springframework.http.HttpMethod
+import org.springframework.security.config.annotation.web.builders.HttpSecurity
+import org.springframework.security.config.http.SessionCreationPolicy
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter
+import tools.jackson.databind.json.JsonMapper
+import org.springframework.web.cors.CorsConfiguration
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource
+
+@Configuration
+class SecurityConfig {
+    @Bean
+    fun securityFilterChain(http: HttpSecurity, jwt: JwtAuthenticationFilter, json: JsonMapper) = http
+        .csrf { it.disable() }
+        .cors(Customizer.withDefaults())
+        .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
+        .exceptionHandling {
+            it.authenticationEntryPoint { request, response, _ ->
+                response.status = 401
+                response.contentType = "application/problem+json"
+                json.writeValue(response.outputStream, ProblemResponse(title = "Unauthorized", status = 401, detail = "Access token required", instance = request.requestURI))
+            }
+            it.accessDeniedHandler { request, response, _ ->
+                response.status = 403
+                response.contentType = "application/problem+json"
+                json.writeValue(response.outputStream, ProblemResponse(title = "Forbidden", status = 403, detail = "Seller or admin role required", instance = request.requestURI))
+            }
+        }
+        .authorizeHttpRequests {
+            it.requestMatchers("/v3/api-docs/**", "/v3/api-docs.yaml", "/swagger-ui/**", "/swagger-ui.html", "/openapi/**", "/error").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/media/*").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/media/upload", "/api/v1/media/*/confirm").hasAnyRole("SELLER", "ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/media/*").hasAnyRole("SELLER", "ADMIN")
+                .anyRequest().denyAll()
+        }
+        .addFilterBefore(jwt, UsernamePasswordAuthenticationFilter::class.java)
+        .build()
+
+    @Bean
+    fun corsConfigurationSource(@Value("\${media.cors.allowed-origins:http://localhost:5173,http://localhost:3000}") origins: String): UrlBasedCorsConfigurationSource {
+        val configuration = CorsConfiguration()
+        configuration.allowedOrigins = origins.split(',').map(String::trim).filter(String::isNotEmpty)
+        configuration.allowedMethods = listOf("GET", "POST", "DELETE", "OPTIONS")
+        configuration.allowedHeaders = listOf("Authorization", "Content-Type")
+        return UrlBasedCorsConfigurationSource().apply { registerCorsConfiguration("/api/v1/media/**", configuration) }
+    }
+}

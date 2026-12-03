@@ -5,6 +5,7 @@ import catalog.infrastructure.persistence.entity.ProductEntity
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
@@ -18,7 +19,14 @@ interface ProductRepository : JpaRepository<ProductEntity, UUID>, JpaSpecificati
     // 1. Поиск по ID и статусу (для детальной карточки товара на витрине)
     fun findByIdAndStatus(id: UUID, status: ProductStatus): Optional<ProductEntity>
 
+    // 1.1. Поиск товара конкретного продавца (для ЛК продавца US-3.2, US-3.3, US-3.4)
+    @EntityGraph(attributePaths = ["images"])
+    fun findByIdAndSellerId(id: UUID, sellerId: UUID): Optional<ProductEntity>
+
+    fun findAllBySellerId(sellerId: UUID, pageable: Pageable): Page<ProductEntity>
+
     // 2. Пакетная выборка для чекаута в Commerce Service (API 4.3)
+    @EntityGraph(attributePaths = ["images"])
     fun findAllByIdIn(ids: Collection<UUID>): List<ProductEntity>
 
     fun findAllByIdInAndStatus(ids: Collection<UUID>, status: ProductStatus): List<ProductEntity>

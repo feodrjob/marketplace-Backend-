@@ -1,5 +1,25 @@
 server:
-  port: 8083
+  port: ${SERVER_PORT:8083}
+
+springdoc:
+  api-docs:
+    version: OPENAPI_3_1
+  packages-to-scan: catalog.web.controller
+  paths-to-match: /api/v1/catalog/**
+  override-with-generic-response: false
+  swagger-ui:
+    disable-swagger-default-url: true
+    operations-sorter: alpha
+    tags-sorter: alpha
+
+catalog:
+  auth:
+    base-url: ${CATALOG_AUTH_BASE_URL:${AUTH_BASE_URL:http://localhost:8081}}
+    connect-timeout: ${CATALOG_AUTH_CONNECT_TIMEOUT:2s}
+    read-timeout: ${CATALOG_AUTH_READ_TIMEOUT:3s}
+  search:
+    initialize-on-startup: ${CATALOG_SEARCH_INITIALIZE_ON_STARTUP:true}
+    sync-enabled: ${CATALOG_SEARCH_SYNC_ENABLED:true}
 
 spring:
   application:
@@ -22,3 +42,11 @@ spring:
     default-schema: catalog
     locations:
       - classpath:db/migration
+  elasticsearch:
+    uris: ${SPRING_ELASTICSEARCH_URIS:http://localhost:9200}
+    connection-timeout: 3s
+    socket-timeout: 5s
+  data:
+    elasticsearch:
+      repositories:
+        enabled: false

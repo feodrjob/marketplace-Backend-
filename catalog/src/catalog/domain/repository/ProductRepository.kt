@@ -24,4 +24,6 @@ interface ProductRepository {
     fun save(product: ProductModel)
 
     fun delete(id: UUID)
+    
+    fun findAllByIds(ids: Collection<UUID>): List<ProductModel> = ids.mapNotNull { findById(it) }
 }
