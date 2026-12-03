@@ -17,8 +17,12 @@ import java.util.concurrent.ConcurrentHashMap
 class InMemoryProductRepository : ProductRepository {
     private val products = ConcurrentHashMap<UUID, ProductModel>()
 
-    fun save(product: ProductModel) {
+    override fun save(product: ProductModel) {
         products[product.id] = product
+    }
+
+    override fun delete(id: UUID) {
+        products.remove(id)
     }
 
     override fun findAll(): List<ProductModel> = products.values.toList()

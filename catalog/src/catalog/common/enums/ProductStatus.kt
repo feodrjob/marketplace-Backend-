@@ -13,12 +13,7 @@ package catalog.common.enums
  * @see catalog.domain.model.ProductModel
  */
 enum class ProductStatus {
-    /** Опубликован и доступен гостю. */
     ACTIVE,
-
-    /** Временно снят с витрины. */
     HIDDEN,
-
-    /** Сохранён для истории и больше не продаётся. */
     ARCHIVED,
 }
