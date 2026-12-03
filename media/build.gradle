@@ -41,4 +41,6 @@ sourceSets {
 tasks.named('test') {
     useJUnitPlatform()
     systemProperty 'file.encoding', 'UTF-8'
+    systemProperty 'media.test.minio.dockerfile', rootProject.file('infra/minio/Dockerfile').absolutePath
+    inputs.file(rootProject.file('infra/minio/Dockerfile'))
 }

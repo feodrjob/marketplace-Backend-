@@ -26,6 +26,10 @@ JSON-инициализация → Presigned PUT → confirm, без multipart.
 Снаружи Compose: Auth — `http://localhost:8080`, Catalog — `http://localhost:8083`,
 Media — `http://localhost:8082`, S3 — `http://localhost:9000`, консоль MinIO — порт 9001.
 Внутри сети сервисы используют DNS-имена `auth`, `catalog`, `minio`.
+Образ MinIO собирается из официального релиза `RELEASE.2025-10-15T17-29-55Z`
+по `infra/minio/Dockerfile`: готовый старый образ `minio/minio` недоступен в реестре.
+Та же сборка автоматически используется интеграционными тестами, поэтому первый
+прогон занимает дольше. Подробности: [сборка MinIO](../infra/minio/README.md).
 `MEDIA_S3_PUBLIC_ENDPOINT` должен быть доступен браузеру; hostname нельзя менять
 после подписания PUT URL. CORS Media и MinIO настраивается
 `MEDIA_CORS_ALLOWED_ORIGINS` (локально localhost:5173 и localhost:3000).
@@ -76,14 +80,27 @@ confirm. CatalogLayerIntegrationTest проверяет реальный зап�
 изображения, закрытый service token и ссылки архивных товаров.
 Для интеграционных тестов нужен Docker.
 
-Финальный `gradlew build --max-workers=2` прошёл для корневого приложения и всех
+## Повторная проверка CI — 3 декабря 2026
+
+Проверен временный снимок слияния ветки интеграции (`9ee80c8`) с `main`
+(`08257be`) и исправлением сборки MinIO. Рабочая ветка при проверке не изменялась.
+Снимок выполнялся в Linux-контейнере с Java 21, отдельной PostgreSQL и Docker
+для Testcontainers. Полный `build --rerun-tasks --max-workers=2` прошёл:
+**174 теста, 0 ошибок, 0 пропусков** (root — 1, Auth — 72, Catalog — 91, Media — 10).
+Дополнительно успешно собраны Docker-образы Auth и Catalog из того же снимка.
+
+Предыдущее падение PR было вызвано `404 pull access denied for minio/minio`.
+Тесты и Compose теперь собирают MinIO из `infra/minio/Dockerfile`, не обращаясь
+за готовым образом `minio/minio`. Тесты остаются включёнными.
+
+В первоначальном прогоне 1 декабря `gradlew build --max-workers=2` прошёл для корневого приложения и всех
 модулей: 161 тест, без ошибок и пропусков. Корневому тесту передана отдельная
 локальная PostgreSQL через `SPRING_DATASOURCE_*`. Веб-ветка отдельно проходит
 свои 7 тестов без Docker. Документация проходит `npm run build` и `npm run typecheck`.
 
 ## Проверка работающего API — 1 декабря 2026
 
-Проверены настоящие процессы Auth/Catalog/Media, PostgreSQL 17, Elasticsearch 9
+В первоначальном HTTP-прогоне проверены настоящие процессы Auth/Catalog/Media, PostgreSQL 17, Elasticsearch 9
 и MinIO RELEASE.2025-04-22T22-12-26Z. Токен получен регистрацией в настоящем Auth.
 Выполнено **26 HTTP-проверок**, все успешны. Запросы выполнены консольным
 HTTP-клиентом Python, без Postman и без подмены сервисов.

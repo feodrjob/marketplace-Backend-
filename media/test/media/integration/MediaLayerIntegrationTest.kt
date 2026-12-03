@@ -17,11 +17,13 @@ import org.springframework.test.context.DynamicPropertySource
 import org.testcontainers.containers.GenericContainer
 import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.containers.wait.strategy.Wait
+import org.testcontainers.images.builder.ImageFromDockerfile
 import tools.jackson.databind.json.JsonMapper
 import java.io.ByteArrayInputStream
 import java.net.InetSocketAddress
 import java.net.URI
 import java.net.http.*
+import java.nio.file.Path
 import java.time.Instant
 import java.util.*
 import java.util.concurrent.CompletableFuture
@@ -125,7 +127,9 @@ class MediaLayerIntegrationTest {
 
     companion object {
         private val postgres = PostgreSQLContainer<Nothing>("postgres:17-alpine").apply { start() }
-        private val minio = GenericContainer<Nothing>("minio/minio:RELEASE.2025-04-22T22-12-26Z").apply {
+        private val minioImage = ImageFromDockerfile("marketplace-minio:release-2025-10-15", false)
+            .withFileFromPath("Dockerfile", Path.of(System.getProperty("media.test.minio.dockerfile", "../infra/minio/Dockerfile")))
+        private val minio = GenericContainer<Nothing>(minioImage).apply {
             withEnv("MINIO_ROOT_USER", "minioadmin"); withEnv("MINIO_ROOT_PASSWORD", "minioadmin")
             withCommand("server", "/data"); withExposedPorts(9000)
             waitingFor(Wait.forHttp("/minio/health/ready").forPort(9000)); start()
