@@ -73,6 +73,7 @@ class ProductCatalogServiceTest {
         catalog = ProductCatalogService(
             categories,
             products,
+            products,
             sellers,
             media,
             orders,

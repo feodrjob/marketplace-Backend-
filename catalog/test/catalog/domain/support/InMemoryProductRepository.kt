@@ -1,6 +1,7 @@
 package catalog.domain.support
 
 import catalog.domain.model.ProductModel
+import catalog.domain.repository.ProductCatalogStore
 import catalog.domain.repository.ProductRepository
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -13,8 +14,9 @@ import java.util.concurrent.ConcurrentHashMap
  * @since 0.0.1
  * @author lllnightlll
  * @see ProductRepository
+ * @see ProductCatalogStore
  */
-class InMemoryProductRepository : ProductRepository {
+class InMemoryProductRepository : ProductRepository, ProductCatalogStore {
     private val products = ConcurrentHashMap<UUID, ProductModel>()
 
     override fun save(product: ProductModel) {

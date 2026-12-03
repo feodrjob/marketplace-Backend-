@@ -14,6 +14,7 @@ import catalog.domain.model.TextValues
 import catalog.domain.repository.CategoryRepository
 import catalog.domain.repository.MediaFileLookup
 import catalog.domain.repository.OrderHistoryLookup
+import catalog.domain.repository.ProductCatalogStore
 import catalog.domain.repository.ProductRepository
 import catalog.domain.repository.SellerShopLookup
 import catalog.exception.InvalidProductCommandException
@@ -34,7 +35,8 @@ import java.util.UUID
  * </p>
  *
  * @param categories категории каталога
- * @param products хранилище товаров всех статусов
+ * @param products чтение товаров всех статусов
+ * @param storedProducts запись и удаление товаров кабинета
  * @param sellers проверка, что аккаунт продавца существует
  * @param media файлы, которые можно прикрепить
  * @param orders признак, что товар уже покупали
@@ -46,6 +48,7 @@ import java.util.UUID
 class ProductCatalogService(
     private val categories: CategoryRepository,
     private val products: ProductRepository,
+    private val storedProducts: ProductCatalogStore,
     private val sellers: SellerShopLookup,
     private val media: MediaFileLookup,
     private val orders: OrderHistoryLookup,
@@ -76,7 +79,7 @@ class ProductCatalogService(
         val productId = UUID.randomUUID()
         val now = clock.instant()
         val product = checked(productId, ownerId, draft, ProductStatus.ACTIVE, now, now, actor)
-        products.save(product)
+        storedProducts.save(product)
         return product
     }
 
@@ -97,7 +100,7 @@ class ProductCatalogService(
             clock.instant(),
             actor,
         )
-        products.save(product)
+        storedProducts.save(product)
         return product
     }
 
@@ -120,7 +123,7 @@ class ProductCatalogService(
             return current
         }
         val updated = copy(current, status = status, updatedAt = clock.instant())
-        products.save(updated)
+        storedProducts.save(updated)
         return updated
     }
 
@@ -133,10 +136,10 @@ class ProductCatalogService(
         val current = requireManaged(actor, productId)
         if (orders.hasOrders(productId)) {
             val archived = copy(current, status = ProductStatus.ARCHIVED, updatedAt = clock.instant())
-            products.save(archived)
+            storedProducts.save(archived)
             return ProductRemoval.archived(archived)
         }
-        products.delete(productId)
+        storedProducts.delete(productId)
         return ProductRemoval.deleted(productId)
     }
 
