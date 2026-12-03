@@ -143,6 +143,22 @@ class CatalogLayerIntegrationTest {
         assertEquals(503, JsonPath.read<Int>(response.body(), "$.status"))
     }
 
+    @Test
+    fun checksMediaUsageAcrossAllProductStatusesWithServiceAuthentication() {
+        val path = "/internal/media/$mediaId/usage"
+        assertEquals(403, get(path).statusCode())
+        fun usage(id: UUID): HttpResponse<String> = HttpClient.newHttpClient().send(
+            HttpRequest.newBuilder(URI("http://127.0.0.1:$port/internal/media/$id/usage"))
+                .header("X-Internal-Token", "integration-secret").GET().build(), HttpResponse.BodyHandlers.ofString(),
+        )
+        assertEquals(true, JsonPath.read<Boolean>(usage(mediaId).body(), "$.inUse"))
+        jdbcTemplate.update("UPDATE catalog.products SET status = 'ARCHIVED' WHERE id = ?", productId)
+        assertEquals(true, JsonPath.read<Boolean>(usage(mediaId).body(), "$.inUse"))
+        assertEquals(false, JsonPath.read<Boolean>(usage(UUID.randomUUID()).body(), "$.inUse"))
+        jdbcTemplate.update("DELETE FROM catalog.product_images WHERE media_id = ?", mediaId)
+        assertEquals(false, JsonPath.read<Boolean>(usage(mediaId).body(), "$.inUse"))
+    }
+
     // Выполняет запрос запущенному Catalog.
     private fun get(path: String): HttpResponse<String> {
         val request = HttpRequest.newBuilder(URI("http://127.0.0.1:" + port + path)).GET().build()
@@ -186,6 +202,7 @@ class CatalogLayerIntegrationTest {
         @JvmStatic
         @DynamicPropertySource
         fun authProperties(registry: DynamicPropertyRegistry) {
+            registry.add("catalog.media.internal-token") { "integration-secret" }
             registry.add("catalog.search.initialize-on-startup") { "false" }
             registry.add("spring.elasticsearch.uris") { "http://${elasticsearch.host}:${elasticsearch.getMappedPort(9200)}" }
             registry.add("spring.datasource.url") {

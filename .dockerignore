@@ -9,6 +9,8 @@
 !auth/**
 !catalog/
 !catalog/**
+!media/
+!media/**
 
 **/.git
 **/.gradle

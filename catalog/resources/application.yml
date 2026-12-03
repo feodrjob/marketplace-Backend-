@@ -13,6 +13,8 @@ springdoc:
     tags-sorter: alpha
 
 catalog:
+  media:
+    internal-token: ${MEDIA_CATALOG_INTERNAL_TOKEN:}
   auth:
     base-url: ${CATALOG_AUTH_BASE_URL:${AUTH_BASE_URL:http://localhost:8081}}
     connect-timeout: ${CATALOG_AUTH_CONNECT_TIMEOUT:2s}
