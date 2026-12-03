@@ -19,6 +19,7 @@ catalog:
     read-timeout: ${CATALOG_AUTH_READ_TIMEOUT:3s}
   search:
     initialize-on-startup: ${CATALOG_SEARCH_INITIALIZE_ON_STARTUP:true}
+    sync-enabled: ${CATALOG_SEARCH_SYNC_ENABLED:true}
 
 spring:
   application:

@@ -43,6 +43,7 @@ abstract class DatabaseUnitTestConfiguration {
         @DynamicPropertySource
         fun configureProperties(registry: DynamicPropertyRegistry) {
             registry.add("catalog.search.initialize-on-startup") { "false" }
+            registry.add("catalog.search.sync-enabled") { "false" }
             registry.add("spring.datasource.url") {
                 val url = postgres.jdbcUrl
                 if (url.contains("?")) "$url&currentSchema=catalog,public" else "$url?currentSchema=catalog,public"

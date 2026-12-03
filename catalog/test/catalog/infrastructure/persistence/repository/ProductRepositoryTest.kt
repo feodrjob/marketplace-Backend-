@@ -815,4 +815,81 @@ class ProductRepositoryTest : DatabaseUnitTestConfiguration() {
             }
         }
     }
+
+    @Nested
+    @DisplayName("US-3.2, US-3.3, US-3.4: спецификации ЛК продавца/админа и syncImages")
+    inner class ManagementStorageTests {
+
+        @Test
+        @DisplayName("sellerProducts и adminProducts возвращают товары во всех статусах с фильтрами")
+        fun shouldFilterSellerAndAdminProductsAcrossAllStatuses() {
+            val seller1 = UUID.randomUUID()
+            val seller2 = UUID.randomUUID()
+            val inactiveCategory = categoryRepository.save(
+                CategoryEntity(
+                    name = "Архивная категория",
+                    slug = "archived-cat-" + UUID.randomUUID(),
+                    sortOrder = 2,
+                    isActive = false
+                )
+            )
+
+            productRepository.saveAndFlush(
+                ProductEntity(sellerId = seller1, categoryId = defaultCategory.id!!, title = "S1 Active", price = 100L, status = ProductStatus.ACTIVE)
+            )
+            productRepository.saveAndFlush(
+                ProductEntity(sellerId = seller1, categoryId = inactiveCategory.id!!, title = "S1 Hidden", price = 200L, status = ProductStatus.HIDDEN)
+            )
+            productRepository.saveAndFlush(
+                ProductEntity(sellerId = seller1, categoryId = defaultCategory.id!!, title = "S1 Archived", price = 300L, status = ProductStatus.ARCHIVED)
+            )
+            productRepository.saveAndFlush(
+                ProductEntity(sellerId = seller2, categoryId = defaultCategory.id!!, title = "S2 Active", price = 400L, status = ProductStatus.ACTIVE)
+            )
+
+            val allSeller1 = productRepository.findAll(ProductSpecifications.sellerProducts(sellerId = seller1))
+            assertEquals(3, allSeller1.size)
+
+            val seller1InDefaultCat = productRepository.findAll(
+                ProductSpecifications.sellerProducts(sellerId = seller1, categoryId = defaultCategory.id)
+            )
+            assertEquals(2, seller1InDefaultCat.size)
+
+            val adminFiltered = productRepository.findAll(
+                ProductSpecifications.adminProducts(
+                    sellerIds = listOf(seller1, seller2),
+                    statuses = listOf(ProductStatus.ACTIVE, ProductStatus.ARCHIVED),
+                )
+            )
+            assertEquals(3, adminFiltered.size)
+        }
+
+        @Test
+        @Transactional
+        @DisplayName("syncImages обновляет порядок, добавляет новые и удаляет лишние изображения")
+        fun shouldSyncImagesOnProductUpdate() {
+            val media1 = UUID.randomUUID()
+            val media2 = UUID.randomUUID()
+            val media3 = UUID.randomUUID()
+            val sellerId = UUID.randomUUID()
+
+            val product = ProductEntity(
+                sellerId = sellerId,
+                categoryId = defaultCategory.id!!,
+                title = "Товар с галереей",
+                price = 1000L,
+                status = ProductStatus.ACTIVE
+            )
+            product.syncImages(listOf(media1, media2))
+            val saved = productRepository.saveAndFlush(product)
+
+            saved.syncImages(listOf(media2, media3))
+            productRepository.saveAndFlush(saved)
+            entityManager.clear()
+
+            val reloaded = productRepository.findByIdAndSellerId(saved.id!!, sellerId).orElseThrow()
+            assertEquals(listOf(media2, media3), reloaded.images.map { it.id?.mediaId })
+            assertEquals(listOf(0, 1), reloaded.images.map { it.sortOrder })
+        }
+    }
 }
