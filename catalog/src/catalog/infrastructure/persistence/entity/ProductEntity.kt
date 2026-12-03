@@ -1,9 +1,11 @@
 package catalog.infrastructure.persistence.entity
 
 import catalog.common.enums.ProductStatus
+import catalog.infrastructure.search.ProductIndexEntityListener
 import jakarta.persistence.CascadeType
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
+import jakarta.persistence.EntityListeners
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
 import jakarta.persistence.FetchType
@@ -15,6 +17,7 @@ import jakarta.persistence.ManyToOne
 import jakarta.persistence.OneToMany
 import jakarta.persistence.OrderBy
 import jakarta.persistence.Table
+import org.hibernate.annotations.BatchSize
 import org.hibernate.annotations.CreationTimestamp
 import org.hibernate.annotations.UpdateTimestamp
 import java.time.Instant
@@ -22,6 +25,7 @@ import java.util.UUID
 
 @Entity
 @Table(name = "products", schema = "catalog")
+@EntityListeners(ProductIndexEntityListener::class)
 class ProductEntity(
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -59,6 +63,7 @@ class ProductEntity(
 
     @OneToMany(mappedBy = "product", cascade = [CascadeType.ALL], orphanRemoval = true, fetch = FetchType.LAZY)
     @OrderBy("sortOrder ASC")
+    @BatchSize(size = 50)
     var images: MutableList<ProductImageEntity> = mutableListOf()
 
     @CreationTimestamp
@@ -84,6 +89,24 @@ class ProductEntity(
 
     fun clearImages() {
         this.images.clear()
+    }
+
+    fun syncImages(orderedMediaIds: List<UUID>) {
+        val uniqueMediaIds = orderedMediaIds.distinct()
+        val desiredOrder = uniqueMediaIds.withIndex().associate { (index, mediaId) -> mediaId to index }
+        this.images.removeIf { existing ->
+            val mediaId = existing.id?.mediaId
+            mediaId == null || mediaId !in desiredOrder
+        }
+        val existingByMediaId = this.images.associateBy { it.id?.mediaId }
+        for ((mediaId, sortOrder) in desiredOrder) {
+            val existing = existingByMediaId[mediaId]
+            if (existing != null) {
+                existing.sortOrder = sortOrder
+            } else {
+                addImage(mediaId, sortOrder)
+            }
+        }
     }
 
     override fun equals(other: Any?): Boolean {

@@ -16,6 +16,13 @@ object ProductSpecifications {
         }
     }
 
+    fun hasStatusIn(statuses: Collection<ProductStatus>?): Specification<ProductEntity> {
+        if (statuses.isNullOrEmpty()) return Specification { _, _, cb -> cb.conjunction() }
+        return Specification { root, _, _ ->
+            root.get<ProductStatus>("status").`in`(statuses)
+        }
+    }
+
     fun isCategoryActive(): Specification<ProductEntity> {
         return Specification { root, _, cb ->
             val categoryJoin: Join<ProductEntity, CategoryEntity> = root.join("category")
@@ -60,6 +67,13 @@ object ProductSpecifications {
         }
     }
 
+    fun hasSellerIdIn(sellerIds: Collection<UUID>?): Specification<ProductEntity> {
+        if (sellerIds.isNullOrEmpty()) return Specification { _, _, cb -> cb.conjunction() }
+        return Specification { root, _, _ ->
+            root.get<UUID>("sellerId").`in`(sellerIds)
+        }
+    }
+
     fun priceBetween(minPrice: Long?, maxPrice: Long?): Specification<ProductEntity> {
         if (minPrice == null && maxPrice == null) return Specification { _, _, cb -> cb.conjunction() }
         return Specification { root, _, cb ->
@@ -89,5 +103,39 @@ object ProductSpecifications {
             .and(hasCategoryIdIn(categoryIds))
             .and(hasSellerId(sellerId))
             .and(priceBetween(minPrice, maxPrice))
+    }
+
+    fun sellerProducts(
+        sellerId: UUID,
+        statuses: Collection<ProductStatus>? = null,
+        categoryId: UUID? = null,
+        categoryIds: Collection<UUID>? = null,
+        categorySlug: String? = null,
+        categorySlugs: Collection<String>? = null,
+    ): Specification<ProductEntity> {
+        return Specification.where(hasSellerId(sellerId))
+            .and(hasStatusIn(statuses))
+            .and(hasCategoryId(categoryId))
+            .and(hasCategoryIdIn(categoryIds))
+            .and(hasCategorySlug(categorySlug))
+            .and(hasCategorySlugIn(categorySlugs))
+    }
+
+    fun adminProducts(
+        sellerId: UUID? = null,
+        sellerIds: Collection<UUID>? = null,
+        statuses: Collection<ProductStatus>? = null,
+        categoryId: UUID? = null,
+        categoryIds: Collection<UUID>? = null,
+        categorySlug: String? = null,
+        categorySlugs: Collection<String>? = null,
+    ): Specification<ProductEntity> {
+        return Specification.where(hasSellerId(sellerId))
+            .and(hasSellerIdIn(sellerIds))
+            .and(hasStatusIn(statuses))
+            .and(hasCategoryId(categoryId))
+            .and(hasCategoryIdIn(categoryIds))
+            .and(hasCategorySlug(categorySlug))
+            .and(hasCategorySlugIn(categorySlugs))
     }
 }
