@@ -11,6 +11,8 @@
 !catalog/**
 !media/
 !media/**
+!commerce/
+!commerce/**
 
 **/.git
 **/.gradle
