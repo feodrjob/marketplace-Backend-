@@ -1,9 +1,8 @@
 -- Демо-данные для сервиса catalog (схема catalog).
 -- Скрипт идемпотентен: повторный запуск безопасен благодаря ON CONFLICT DO NOTHING.
 -- Цены указаны в целых бонусах (BIGINT > 0).
--- seller_id соответствуют пользователям из 01_auth.sql.
+-- seller_id соответствуют пользователям из auth V2__seed_demo_users.sql.
 
-BEGIN;
 
 -- Корневые категории витрины
 INSERT INTO catalog.categories (id, parent_id, name, slug, sort_order, is_active)
@@ -198,4 +197,3 @@ VALUES
     )
 ON CONFLICT DO NOTHING;
 
-COMMIT;

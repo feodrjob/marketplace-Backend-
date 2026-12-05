@@ -1,13 +1,13 @@
 # Тестовые данные (Seed-миграции)
 
-Директория содержит идемпотентные SQL-скрипты с демонстрационными данными для локального запуска и стендов.  
+Демонстрационные данные перенесены в версионированные Flyway-миграции сервисов `auth` и `catalog`. Они автоматически применяются при первом запуске новой версии сервиса после деплоя, включая ВМ.
 Все `INSERT` используют `ON CONFLICT DO NOTHING` и фиксированные UUID, поэтому скрипты можно безопасно запускать повторно.
 
 ---
 
 ## Что содержится в скриптах
 
-### `01_auth.sql` — пользователи и профили (схема `auth`)
+### `auth/resources/db/migration/V2__seed_demo_users.sql` — пользователи и профили (схема `auth`)
 
 Пароль для **всех** тестовых аккаунтов: **`Demo1234!`**
 
@@ -19,7 +19,7 @@
 | `BUYER` | `buyer.maria@tmarket.local` | Мария Смирнова (`+79994445566`) | `22222222-2222-4222-8222-222222222202` |
 | `ADMIN` | `admin@tmarket.local` | Администратор (`Администрация`) | `33333333-3333-4333-8333-333333333301` |
 
-### `02_catalog.sql` — категории и товары (схема `catalog`)
+### `catalog/resources/db/migration/V2__seed_demo_catalog.sql` — категории и товары (схема `catalog`)
 
 - **Категории (13 шт.):**
   - 4 активные корневые категории (`Электроника`, `Одежда и мерч`, `Дом и офис`, `Книги и канцелярия`) и по 2 подкатегории в каждой.
@@ -32,36 +32,15 @@
 
 ---
 
-## Как применить миграции
+## Как применяются миграции
 
-> **Важно:** перед накатом скриптов сервисы `auth` и `catalog` должны хотя бы один раз запуститься, чтобы Flyway создал схемы и таблицы (`auth.*`, `catalog.*`).
+1. После push в `main` CI проверяет код и публикует новые образы `auth` и `catalog`.
+2. При деплое должны запуститься именно новые образы обоих сервисов. Обновление образа без запуска контейнера миграции не применяет; для Catalog число реплик должно быть больше нуля.
+3. Flyway каждого сервиса после V1 выполняет свою V2 в транзакции и записывает результат в `auth.flyway_schema_history` или `catalog.flyway_schema_history`.
+4. После миграции Catalog при старте загружает товары из PostgreSQL в Elasticsearch (`CATALOG_SEARCH_INITIALIZE_ON_STARTUP=true`, значение по умолчанию). Для выдачи необходим доступный Elasticsearch и корректные адреса зависимостей.
 
-### 1. Поднимите сервисы через Docker Compose
+Ручной запуск SQL больше не нужен. Если данные ранее загружались вручную, `ON CONFLICT DO NOTHING` предотвращает повторную вставку существующих записей. Уже существующие записи не обновляются.
 
-```bash
-docker compose up -d
-```
+Миграции включены в обычную цепочку Flyway и применяются во всех средах, использующих эти образы. Тестовые аккаунты с указанным выше паролем предназначены для учебного стенда.
 
-### 2. Накатите SQL-скрипты в контейнер PostgreSQL
-
-**PowerShell (Windows) — через `docker compose cp` (без искажения кириллицы):**
-```powershell
-docker compose cp .\test-data\01_auth.sql db:/tmp/01_auth.sql
-docker compose cp .\test-data\02_catalog.sql db:/tmp/02_catalog.sql
-docker compose exec -T db psql -U marketplace -d marketplace -f /tmp/01_auth.sql
-docker compose exec -T db psql -U marketplace -d marketplace -f /tmp/02_catalog.sql
-```
-
-**Bash (Linux / macOS):**
-```bash
-docker compose exec -T db psql -U marketplace -d marketplace < ./test-data/01_auth.sql
-docker compose exec -T db psql -U marketplace -d marketplace < ./test-data/02_catalog.sql
-```
-
-### 3. Перезапустите `catalog` для индексации в Elasticsearch
-
-При прямой вставке через SQL JPA-слушатели не срабатывают, но при старте `catalog` компонент `ProductIndexInitializer` автоматически загрузит все товары из PostgreSQL в Elasticsearch:
-
-```bash
-docker compose restart catalog
-```
+После применения V2 не изменяйте SQL-файлы: последующие исправления оформляйте новой версией миграции. Не изменяйте и не удаляйте существующие V1.

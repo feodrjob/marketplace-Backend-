@@ -2,7 +2,6 @@
 -- Скрипт идемпотентен: повторный запуск безопасен благодаря ON CONFLICT DO NOTHING.
 -- Пароль для всех тестовых аккаунтов: Demo1234!
 
-BEGIN;
 
 -- Пользователи: 2 продавца, 2 покупателя, 1 администратор
 INSERT INTO auth.users (id, email, password_hash, role, department)
@@ -80,4 +79,3 @@ VALUES
     )
 ON CONFLICT DO NOTHING;
 
-COMMIT;
