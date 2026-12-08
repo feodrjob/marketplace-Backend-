@@ -21,6 +21,7 @@ class InvalidProductCommandException(message: String) : CatalogException(message
         const val SELLER = "Seller is not found"
         const val IMAGE = "Product image is not found"
         const val IMAGE_ACCESS = "Product image is not accessible"
+        const val IMAGE_NOT_CONFIRMED = "Product image is not confirmed"
         const val IMAGE_DUPLICATE = "Product image is duplicated"
         const val STATUS = "Product status is invalid"
     }

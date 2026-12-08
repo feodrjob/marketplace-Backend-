@@ -59,6 +59,7 @@ class ProductCatalogServiceTest {
     private val coverId = UUID.fromString("00000000-0000-0000-0000-000000000201")
     private val extraId = UUID.fromString("00000000-0000-0000-0000-000000000202")
     private val foreignCoverId = UUID.fromString("00000000-0000-0000-0000-000000000203")
+    private val pendingId = UUID.fromString("00000000-0000-0000-0000-000000000204")
     private val seller = CatalogActor(sellerId, CatalogRole.SELLER)
     private val otherSeller = CatalogActor(otherSellerId, CatalogRole.SELLER)
     private val admin = CatalogActor(adminId, CatalogRole.ADMIN)
@@ -83,9 +84,10 @@ class ProductCatalogServiceTest {
         categories.save(CategoryModel(autoId, null, "Авто", "auto", 2, true))
         sellers.save(SellerShop(sellerId, "Магазин книг", null))
         sellers.save(SellerShop(otherSellerId, "Магазин авто", null))
-        media.save(MediaFile(coverId, sellerId))
-        media.save(MediaFile(extraId, sellerId))
-        media.save(MediaFile(foreignCoverId, otherSellerId))
+        media.save(MediaFile(coverId, sellerId, true))
+        media.save(MediaFile(extraId, sellerId, true))
+        media.save(MediaFile(foreignCoverId, otherSellerId, true))
+        media.save(MediaFile(pendingId, sellerId, false))
     }
 
     @Test
@@ -150,6 +152,10 @@ class ProductCatalogServiceTest {
         assertEquals(
             InvalidProductCommandException.IMAGE_ACCESS,
             rejected(draft("Книга", null, 10, booksId, listOf(foreignCoverId))).message,
+        )
+        assertEquals(
+            InvalidProductCommandException.IMAGE_NOT_CONFIRMED,
+            rejected(draft("Книга", null, 10, booksId, listOf(pendingId))).message,
         )
         assertEquals(
             InvalidProductCommandException.IMAGE,
