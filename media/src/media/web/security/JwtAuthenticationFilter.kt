@@ -7,6 +7,7 @@ import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import media.domain.model.MediaActor
+import media.domain.model.MediaRole
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.authority.SimpleGrantedAuthority
@@ -29,7 +30,7 @@ class JwtAuthenticationFilter(@Value("\${media.jwt.secret}") secret: String) : O
                 val role = claims["role"] as? String ?: throw IllegalArgumentException("Missing role")
                 require(claims["token_use"] == "ACCESS" && claims.expiration != null)
                 require(role in setOf("ROLE_BUYER", "ROLE_SELLER", "ROLE_ADMIN"))
-                val actor = MediaActor(UUID.fromString(requireNotNull(claims.subject)), role == "ROLE_ADMIN")
+                val actor = MediaActor(UUID.fromString(requireNotNull(claims.subject)), mediaRole(role))
                 SecurityContextHolder.getContext().authentication = UsernamePasswordAuthenticationToken(
                     actor, null, listOf(SimpleGrantedAuthority(role)),
                 )
@@ -40,5 +41,11 @@ class JwtAuthenticationFilter(@Value("\${media.jwt.secret}") secret: String) : O
             }
         }
         chain.doFilter(request, response)
+    }
+
+    private fun mediaRole(role: String): MediaRole = when (role) {
+        "ROLE_SELLER" -> MediaRole.SELLER
+        "ROLE_ADMIN" -> MediaRole.ADMIN
+        else -> MediaRole.BUYER
     }
 }

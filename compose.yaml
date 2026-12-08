@@ -9,6 +9,7 @@ services:
     ports:
       - "${BACKEND_BIND:-127.0.0.1}:${BACKEND_PORT:-8080}:8081"
     environment:
+      AUTH_JWT_SECRET: "${AUTH_JWT_SECRET:-marketplace-auth-default-secret-key-for-development-32bytes!}"
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/marketplace
       SPRING_DATASOURCE_USERNAME: marketplace
       SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
@@ -33,6 +34,7 @@ services:
     environment:
       # Внутри Compose обращаемся к Auth по имени сервиса.
       CATALOG_AUTH_BASE_URL: http://auth:8081
+      MEDIA_CATALOG_INTERNAL_TOKEN: "${MEDIA_CATALOG_INTERNAL_TOKEN:?Set MEDIA_CATALOG_INTERNAL_TOKEN in .env}"
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/marketplace?currentSchema=catalog,public
       SPRING_DATASOURCE_USERNAME: marketplace
       SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
@@ -47,6 +49,61 @@ services:
       interval: 5s
       timeout: 3s
       start_period: 30s
+      retries: 12
+
+  media:
+    build:
+      context: .
+      dockerfile: media/Dockerfile
+      network: host
+    restart: unless-stopped
+    ports:
+      - "${MEDIA_BIND:-127.0.0.1}:${MEDIA_PORT:-8082}:8082"
+    environment:
+      AUTH_JWT_SECRET: "${AUTH_JWT_SECRET:-marketplace-auth-default-secret-key-for-development-32bytes!}"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/marketplace
+      SPRING_DATASOURCE_USERNAME: marketplace
+      SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+      MEDIA_S3_ENDPOINT: http://minio:9000
+      MEDIA_S3_PUBLIC_ENDPOINT: "${MEDIA_S3_PUBLIC_ENDPOINT:-http://localhost:9000}"
+      MEDIA_S3_ACCESS_KEY: "${MINIO_ROOT_USER:-minioadmin}"
+      MEDIA_S3_SECRET_KEY: "${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}"
+      MEDIA_S3_INITIALIZE_BUCKET: "true"
+      MEDIA_CORS_ALLOWED_ORIGINS: "${MEDIA_CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3000}"
+      MEDIA_CATALOG_BASE_URL: http://catalog:8083
+      MEDIA_CATALOG_INTERNAL_TOKEN: "${MEDIA_CATALOG_INTERNAL_TOKEN:?Set MEDIA_CATALOG_INTERNAL_TOKEN in .env}"
+    depends_on:
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "true > /dev/tcp/127.0.0.1/8082"]
+      interval: 5s
+      timeout: 3s
+      start_period: 30s
+      retries: 12
+
+  minio:
+    image: marketplace-minio:release-2025-10-15
+    pull_policy: build
+    build:
+      context: ./infra/minio
+    command: server /data --console-address :9001
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:-minioadmin}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}"
+      MINIO_API_CORS_ALLOW_ORIGIN: "${MEDIA_CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3000}"
+    ports:
+      - "${MEDIA_BIND:-127.0.0.1}:9000:9000"
+      - "${MEDIA_BIND:-127.0.0.1}:9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/ready"]
+      interval: 5s
+      timeout: 3s
       retries: 12
 
   db:
@@ -86,3 +143,4 @@ services:
 volumes:
   postgres-data:
   elasticsearch-data:
+  minio-data:

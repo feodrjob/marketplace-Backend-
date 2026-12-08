@@ -52,7 +52,7 @@ class MediaControllerTest {
         val response = call("POST", "/upload", payload, token())
         assertEquals(200, response.statusCode())
         assertEquals(setOf("mediaId", "uploadUrl", "expiresAt"), json.readTree(response.body()).propertyNames().toSet())
-        assertEquals(MediaActor(id, false), service.actor)
+        assertEquals(MediaActor(id, media.domain.model.MediaRole.SELLER), service.actor)
         assertEquals(UploadCommand("photo.png", "image/png", 68), service.command)
         val confirmed = call("POST", "/$id/confirm", token = token("ROLE_ADMIN"))
         assertEquals(200, confirmed.statusCode())

@@ -9,6 +9,7 @@ import java.util.UUID
  * <p>
  * Возвращает товары всех статусов. Публичный список оставляет только
  * [catalog.common.enums.ProductStatus.ACTIVE] в активной ветке категорий.
+ * Запись кабинета идёт через [ProductCatalogStore].
  * </p>
  *
  * @since 0.0.1

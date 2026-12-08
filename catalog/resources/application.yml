@@ -13,12 +13,15 @@ springdoc:
     tags-sorter: alpha
 
 catalog:
+  media:
+    internal-token: ${MEDIA_CATALOG_INTERNAL_TOKEN:}
   auth:
     base-url: ${CATALOG_AUTH_BASE_URL:${AUTH_BASE_URL:http://localhost:8081}}
     connect-timeout: ${CATALOG_AUTH_CONNECT_TIMEOUT:2s}
     read-timeout: ${CATALOG_AUTH_READ_TIMEOUT:3s}
   search:
     initialize-on-startup: ${CATALOG_SEARCH_INITIALIZE_ON_STARTUP:true}
+    sync-enabled: ${CATALOG_SEARCH_SYNC_ENABLED:true}
 
 spring:
   application:
