@@ -256,6 +256,9 @@ class ProductCatalogService(
         val files = media.findByIds(mediaIds).associateBy { file -> file.id }
         return mediaIds.mapIndexed { index, mediaId ->
             val file = files[mediaId] ?: throw InvalidProductCommandException(InvalidProductCommandException.IMAGE)
+            if (!file.confirmed) {
+                throw InvalidProductCommandException(InvalidProductCommandException.IMAGE_NOT_CONFIRMED)
+            }
             requireImageAccess(actor, file)
             ProductImageRef(productId, mediaId, index)
         }

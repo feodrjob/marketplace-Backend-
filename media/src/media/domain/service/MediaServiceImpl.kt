@@ -15,6 +15,7 @@ class MediaServiceImpl(
     private val clock: Clock,
 ) : MediaService {
     override fun initiate(command: UploadCommand, actor: MediaActor): UploadTicket {
+        requireUploader(actor)
         val name = command.fileName.trim()
         if (name.isBlank() || name.length > 255 || name.any { it == '/' || it == '\\' || it.isISOControl() }) {
             fail(MediaError.INVALID_REQUEST, "Invalid fileName")
@@ -35,6 +36,7 @@ class MediaServiceImpl(
     override fun find(id: UUID): MediaMetadata = (files.find(id) ?: fail(MediaError.NOT_FOUND, "Image not found")).metadata
 
     override fun confirm(id: UUID, actor: MediaActor): MediaMetadata = files.withLocked(id) { file ->
+        requireUploader(actor)
         requireOwner(file, actor)
         if (file.metadata.status == MediaStatus.CONFIRMED) return@withLocked file.metadata
         if (!clock.instant().isBefore(file.expiresAt)) fail(MediaError.INVALID_REQUEST, "Upload ticket has expired")
@@ -51,6 +53,7 @@ class MediaServiceImpl(
     }
 
     override fun delete(id: UUID, actor: MediaActor) {
+        requireUploader(actor)
         files.withLocked(id) { file ->
             requireOwner(file, actor)
             if (usage.isUsed(id)) fail(MediaError.IN_USE, "Image is attached to a product")
@@ -58,6 +61,12 @@ class MediaServiceImpl(
             storage.delete(file.uploadKey)
             files.delete(id)
             true
+        }
+    }
+
+    private fun requireUploader(actor: MediaActor) {
+        if (actor.role == MediaRole.BUYER) {
+            fail(MediaError.FORBIDDEN, "Seller or admin role required")
         }
     }
 
