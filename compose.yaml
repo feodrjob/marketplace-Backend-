@@ -33,6 +33,9 @@ services:
       - "${CATALOG_BIND:-127.0.0.1}:${CATALOG_PORT:-8083}:8083"
     environment:
       # Внутри Compose обращаемся к Auth по имени сервиса.
+      CATALOG_MEDIA_BASE_URL: http://media:8082
+      CATALOG_COMMERCE_BASE_URL: http://commerce:8084
+      CATALOG_COMMERCE_INTERNAL_TOKEN: "${CATALOG_COMMERCE_INTERNAL_TOKEN:-}"
       CATALOG_AUTH_BASE_URL: http://auth:8081
       AUTH_JWT_SECRET: "${AUTH_JWT_SECRET:-marketplace-auth-default-secret-key-for-development-32bytes!}"
       MEDIA_CATALOG_INTERNAL_TOKEN: "${MEDIA_CATALOG_INTERNAL_TOKEN:?Set MEDIA_CATALOG_INTERNAL_TOKEN in .env}"

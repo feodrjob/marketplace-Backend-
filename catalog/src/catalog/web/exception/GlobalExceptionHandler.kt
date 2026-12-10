@@ -1,5 +1,8 @@
 package catalog.web.exception
 
+import catalog.exception.InvalidProductCommandException
+import catalog.exception.CatalogDependencyException
+import org.springframework.http.converter.HttpMessageNotReadableException
 import catalog.exception.ManagedProductNotFoundException
 import catalog.exception.ProductAccessDeniedException
 import catalog.exception.SellerShopUnavailableException
@@ -26,7 +29,7 @@ import java.time.Instant
 class GlobalExceptionHandler {
     private val logger = LoggerFactory.getLogger(javaClass)
 
-    @ExceptionHandler(InvalidCatalogQueryException::class, MethodArgumentTypeMismatchException::class)
+    @ExceptionHandler(InvalidCatalogQueryException::class, MethodArgumentTypeMismatchException::class, HttpMessageNotReadableException::class)
     fun handleBadRequest(exception: Exception, request: HttpServletRequest): ResponseEntity<ProblemResponse> {
         val detail = if (exception is InvalidCatalogQueryException) {
             exception.message ?: "Invalid catalog query"
@@ -41,7 +44,7 @@ class GlobalExceptionHandler {
         return problem(HttpStatus.NOT_FOUND, exception.message ?: "Resource not found", request)
     }
 
-    @ExceptionHandler(DataAccessException::class, RestClientException::class, SellerShopUnavailableException::class)
+    @ExceptionHandler(DataAccessException::class, RestClientException::class, SellerShopUnavailableException::class, CatalogDependencyException::class)
     fun handleUnavailable(exception: Exception, request: HttpServletRequest): ResponseEntity<ProblemResponse> {
         logger.error("Catalog dependency is unavailable", exception)
         return problem(HttpStatus.SERVICE_UNAVAILABLE, "Catalog dependency is temporarily unavailable", request)
@@ -50,6 +53,10 @@ class GlobalExceptionHandler {
     @ExceptionHandler(ProductAccessDeniedException::class)
     fun forbidden(exception: ProductAccessDeniedException, request: HttpServletRequest): ResponseEntity<ProblemResponse> =
         problem(HttpStatus.FORBIDDEN, exception.message ?: "Forbidden", request)
+
+    @ExceptionHandler(InvalidProductCommandException::class)
+    fun invalidProduct(exception: InvalidProductCommandException, request: HttpServletRequest): ResponseEntity<ProblemResponse> =
+        problem(HttpStatus.UNPROCESSABLE_CONTENT, exception.message ?: "Invalid product", request)
 
     private fun problem(status: HttpStatus, detail: String, request: HttpServletRequest): ResponseEntity<ProblemResponse> {
         val body = ProblemResponse(

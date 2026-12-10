@@ -103,6 +103,23 @@ class MediaLayerIntegrationTest {
         assertEquals(first.get().body(), second.get().body())
     }
 
+    @Test fun protectsInternalLookupAndReturnsOwnerOnlyToCatalog() {
+        val id = initiate()["mediaId"].asText()
+        fun lookup(secret: String?): HttpResponse<String> {
+            val builder = HttpRequest.newBuilder(URI("http://localhost:$port/internal/media/lookup"))
+                .header("Content-Type", "application/json")
+            if (secret != null) builder.header("X-Internal-Token", secret)
+            return http.send(builder.POST(HttpRequest.BodyPublishers.ofString("""{"ids":["$id"]}""")).build(), HttpResponse.BodyHandlers.ofString())
+        }
+        assertEquals(403, lookup(null).statusCode())
+        assertEquals(403, lookup("wrong").statusCode())
+        val response = lookup("integration-secret")
+        assertEquals(200, response.statusCode(), response.body())
+        assertEquals(owner.toString(), json.readTree(response.body())["items"][0]["ownerId"].asText())
+        assertEquals("PENDING", json.readTree(response.body())["items"][0]["status"].asText())
+        assertFalse(json.readTree(call("GET", "/$id").body()).has("ownerId"))
+    }
+
     private fun initiate(): tools.jackson.databind.JsonNode {
         val response = call("POST", "/upload", """{"fileName":"photo.png","contentType":"image/png","sizeBytes":${png.size}}""", token())
         assertEquals(200, response.statusCode(), response.body())

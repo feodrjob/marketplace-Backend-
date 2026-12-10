@@ -35,6 +35,7 @@ class ManagedProductHttpIntegrationTest {
     private val foreign = UUID.fromString("00000000-0000-0000-0000-000000000002")
 
     @BeforeEach fun seed() {
+        mediaItems = "[]"; mediaStatus = 200
         jdbc.execute("TRUNCATE catalog.products, catalog.categories CASCADE")
         jdbc.update("INSERT INTO catalog.categories(id,name,slug) VALUES (?,?,?)", category, "Books", "books")
         for ((id, seller, status) in listOf(Triple(own, owner, "HIDDEN"), Triple(foreign, other, "ARCHIVED"))) {
@@ -77,6 +78,56 @@ class ManagedProductHttpIntegrationTest {
         }
     }
 
+    @Test fun createsAndFullyReplacesWithoutChangingOwnerOrStatus() {
+        val created = call("POST", "/seller/products", draft("  New book  "), token())
+        assertEquals(201, created.statusCode(), created.body())
+        val product = json.readTree(created.body())
+        val id = product["id"].asText()
+        assertEquals("/api/v1/seller/products/$id", created.headers().firstValue("Location").get())
+        assertEquals("New book", product["title"].asText())
+        assertEquals("ACTIVE", product["status"].asText())
+        assertEquals(owner.toString(), product["sellerId"].asText())
+        val updated = call("PUT", "/seller/products/$id", draft("Replacement"), token())
+        assertEquals(200, updated.statusCode(), updated.body())
+        assertEquals("Replacement", json.readTree(call("GET", "/seller/products/$id", jwt = token()).body())["title"].asText())
+        assertEquals(403, call("PUT", "/seller/products/$foreign", draft("Denied"), token()).statusCode())
+        assertEquals(422, call("POST", "/admin/products", draft("No seller"), token(role = "ROLE_ADMIN")).statusCode())
+        val adminCreated = call("POST", "/admin/products", draft("Admin").dropLast(1) + ",\"sellerId\":\"$other\"}", token(role = "ROLE_ADMIN"))
+        assertEquals(201, adminCreated.statusCode(), adminCreated.body())
+        assertEquals(other.toString(), json.readTree(adminCreated.body())["sellerId"].asText())
+        assertEquals(422, call("PUT", "/admin/products/$id", draft("Owner change").dropLast(1) + ",\"sellerId\":\"$other\"}", token(role = "ROLE_ADMIN")).statusCode())
+    }
+
+    @Test fun rejectsInvalidFieldsAndValidatesMediaOwnershipAndOrder() {
+        for (body in listOf("{}", draft("   "), draft("x".repeat(256)), draft("Invalid", 0),
+            draft("Invalid", -1))) {
+            val response = call("POST", "/seller/products", body, token())
+            assertEquals(422, response.statusCode(), response.body())
+        }
+        assertEquals(400, call("POST", "/seller/products", draft("Invalid").replace("10", "1.5"), token()).statusCode())
+        val first = UUID.randomUUID()
+        val second = UUID.randomUUID()
+        mediaItems = """[{"id":"$first","ownerId":"$owner","status":"CONFIRMED"},{"id":"$second","ownerId":"$owner","status":"CONFIRMED"}]"""
+        val body = draft("Pictures").dropLast(1) + ",\"imageIds\":[\"$second\",\"$first\"]}"
+        val created = call("POST", "/seller/products", body, token())
+        assertEquals(201, created.statusCode(), created.body())
+        val data = json.readTree(created.body())
+        assertEquals(second.toString(), data["images"][0]["mediaId"].asText())
+        assertEquals(0, data["images"][0]["sortOrder"].asInt())
+        val id = data["id"].asText()
+        assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM catalog.product_images WHERE product_id=?", Int::class.java, UUID.fromString(id)))
+        assertEquals(200, call("PUT", "/seller/products/$id", draft("No pictures"), token()).statusCode())
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM catalog.product_images WHERE product_id=?", Int::class.java, UUID.fromString(id)))
+        for (items in listOf("[]", mediaItems.replace("CONFIRMED", "PENDING"), mediaItems.replace(owner.toString(), other.toString()))) {
+            mediaItems = items
+            assertEquals(422, call("POST", "/seller/products", body, token()).statusCode())
+        }
+        mediaStatus = 503
+        assertEquals(503, call("POST", "/seller/products", body, token()).statusCode())
+    }
+
+    private fun draft(title: String, price: Long = 10) = """{"title":"$title","price":$price,"categoryId":"$category"}"""
+
     private fun call(method: String, path: String, body: String? = null, jwt: String? = null): HttpResponse<String> {
         val builder = HttpRequest.newBuilder(URI("http://localhost:$port/api/v1$path"))
         if (jwt != null) builder.header("Authorization", "Bearer $jwt")
@@ -89,6 +140,8 @@ class ManagedProductHttpIntegrationTest {
             .expiration(Date.from(expires)).signWith(Keys.hmacShaKeyFor(SECRET.toByteArray())).compact()
 
     companion object {
+        @Volatile private var mediaItems = "[]"
+        @Volatile private var mediaStatus = 200
         private const val SECRET = "marketplace-auth-default-secret-key-for-development-32bytes!"
         private val postgres = PostgreSQLContainer<Nothing>("postgres:17-alpine").apply { start() }
         private val auth = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
@@ -99,12 +152,21 @@ class ManagedProductHttpIntegrationTest {
                 exchange.sendResponseHeaders(200, bytes.size.toLong())
                 exchange.responseBody.use { it.write(bytes) }
             }
+            createContext("/internal/media/lookup") { exchange ->
+                assertEquals("test-internal-token", exchange.requestHeaders.getFirst("X-Internal-Token"))
+                val bytes = """{"items":$mediaItems}""".toByteArray()
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.sendResponseHeaders(mediaStatus, bytes.size.toLong())
+                exchange.responseBody.use { it.write(bytes) }
+            }
             start()
         }
         @JvmStatic @DynamicPropertySource fun properties(registry: DynamicPropertyRegistry) {
             registry.add("spring.datasource.url", postgres::getJdbcUrl)
             registry.add("spring.datasource.username", postgres::getUsername)
             registry.add("spring.datasource.password", postgres::getPassword)
+            registry.add("catalog.media.internal-token") { "test-internal-token" }
+            registry.add("catalog.media.base-url") { "http://127.0.0.1:${auth.address.port}" }
             registry.add("catalog.auth.base-url") { "http://127.0.0.1:${auth.address.port}" }
         }
     }
