@@ -3,6 +3,7 @@ package catalog.web.controller
 import catalog.domain.model.CatalogActor
 import catalog.domain.service.ProductCatalogService
 import catalog.exception.InvalidProductCommandException
+import catalog.web.dto.error.ProblemResponse
 import catalog.web.dto.*
 import catalog.web.mapper.ManagedProductMapper
 import io.swagger.v3.oas.annotations.Operation
@@ -25,11 +26,11 @@ import java.util.UUID
 @Tag(name = "Managed products")
 @SecurityRequirement(name = "bearerAuth")
 @ApiResponses(
-    ApiResponse(responseCode = "400", description = "Malformed JSON or UUID"),
-    ApiResponse(responseCode = "401", description = "Access JWT required"),
-    ApiResponse(responseCode = "403", description = "Access denied"),
-    ApiResponse(responseCode = "422", description = "Invalid product fields"),
-    ApiResponse(responseCode = "503", description = "Dependency unavailable"),
+    ApiResponse(responseCode = "400", description = "Malformed JSON or UUID", content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemResponse::class))]),
+    ApiResponse(responseCode = "401", description = "Access JWT required", content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemResponse::class))]),
+    ApiResponse(responseCode = "403", description = "Access denied", content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemResponse::class))]),
+    ApiResponse(responseCode = "422", description = "Invalid product fields", content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemResponse::class))]),
+    ApiResponse(responseCode = "503", description = "Dependency unavailable", content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemResponse::class))]),
 )
 class ProductWriteController(private val service: ProductCatalogService, private val mapper: ManagedProductMapper) {
     @PostMapping("/seller/products", "/admin/products", consumes = ["application/json"])
@@ -42,10 +43,11 @@ class ProductWriteController(private val service: ProductCatalogService, private
         return ResponseEntity.created(URI.create(request.requestURI + "/" + product.id)).body(mapper.response(product))
     }
 
+    @ApiResponse(responseCode = "200", description = "Updated product", content = [Content(mediaType = "application/json", schema = Schema(implementation = ManagedProductResponse::class))])
     @PutMapping("/seller/products/{id}", "/admin/products/{id}", consumes = ["application/json"])
     @Transactional
     @Operation(summary = "Fully replace product fields; owner and status remain unchanged")
-    @ApiResponse(responseCode = "404", description = "Product not found")
+    @ApiResponse(responseCode = "404", description = "Product not found", content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemResponse::class))])
     fun update(@AuthenticationPrincipal actor: CatalogActor, @PathVariable id: UUID, @RequestBody body: SaveProductRequest): ManagedProductResponse {
         if (body.sellerId != null) throw InvalidProductCommandException("sellerId cannot be changed")
         return mapper.response(service.update(actor, id, body.draft()))

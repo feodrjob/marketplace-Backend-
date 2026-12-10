@@ -32,6 +32,18 @@ paths:
           type: string
           format: uuid
       responses:
+        "404":
+          description: Product not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "200":
+          description: Managed product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
         "400":
           description: Invalid request
           content:
@@ -52,12 +64,6 @@ paths:
                 $ref: "#/components/schemas/ProblemResponse"
         "503":
           description: Dependency unavailable
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemResponse"
-        "404":
-          description: Product not found
           content:
             application/problem+json:
               schema:
@@ -83,32 +89,8 @@ paths:
               $ref: "#/components/schemas/SaveProductRequest"
         required: true
       responses:
-        "400":
-          description: Malformed JSON or UUID
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
-        "401":
-          description: Access JWT required
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
-        "403":
-          description: Access denied
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
-        "422":
-          description: Invalid product fields
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
-        "503":
-          description: Dependency unavailable
+        "200":
+          description: Updated product
           content:
             application/json:
               schema:
@@ -116,9 +98,39 @@ paths:
         "404":
           description: Product not found
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
+                $ref: "#/components/schemas/ProblemResponse"
+        "400":
+          description: Malformed JSON or UUID
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "401":
+          description: Access JWT required
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "403":
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "422":
+          description: Invalid product fields
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "503":
+          description: Dependency unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
       security:
       - bearerAuth: []
     delete:
@@ -140,45 +152,41 @@ paths:
         "400":
           description: "Invalid JSON, UUID or requested status"
           content:
-            application/json:
+            application/problem+json:
               schema:
-                type: object
+                $ref: "#/components/schemas/ProblemResponse"
         "401":
           description: Access JWT required
           content:
-            application/json:
+            application/problem+json:
               schema:
-                type: object
+                $ref: "#/components/schemas/ProblemResponse"
         "403":
           description: Access denied
           content:
-            application/json:
+            application/problem+json:
               schema:
-                type: object
+                $ref: "#/components/schemas/ProblemResponse"
         "404":
           description: Product not found
           content:
-            application/json:
+            application/problem+json:
               schema:
-                type: object
+                $ref: "#/components/schemas/ProblemResponse"
         "409":
           description: Archived product or product referenced by orders
           content:
-            application/json:
+            application/problem+json:
               schema:
-                type: object
+                $ref: "#/components/schemas/ProblemResponse"
         "503":
           description: Dependency unavailable; deletion is blocked
           content:
-            application/json:
+            application/problem+json:
               schema:
-                type: object
+                $ref: "#/components/schemas/ProblemResponse"
         "204":
           description: Physically deleted
-          content:
-            application/json:
-              schema:
-                type: object
       security:
       - bearerAuth: []
   /api/v1/seller/products/{id}:
@@ -194,6 +202,18 @@ paths:
           type: string
           format: uuid
       responses:
+        "404":
+          description: Product not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "200":
+          description: Managed product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
         "400":
           description: Invalid request
           content:
@@ -214,12 +234,6 @@ paths:
                 $ref: "#/components/schemas/ProblemResponse"
         "503":
           description: Dependency unavailable
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemResponse"
-        "404":
-          description: Product not found
           content:
             application/problem+json:
               schema:
@@ -245,32 +259,8 @@ paths:
               $ref: "#/components/schemas/SaveProductRequest"
         required: true
       responses:
-        "400":
-          description: Malformed JSON or UUID
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
-        "401":
-          description: Access JWT required
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
-        "403":
-          description: Access denied
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
-        "422":
-          description: Invalid product fields
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
-        "503":
-          description: Dependency unavailable
+        "200":
+          description: Updated product
           content:
             application/json:
               schema:
@@ -278,9 +268,39 @@ paths:
         "404":
           description: Product not found
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
+                $ref: "#/components/schemas/ProblemResponse"
+        "400":
+          description: Malformed JSON or UUID
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "401":
+          description: Access JWT required
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "403":
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "422":
+          description: Invalid product fields
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "503":
+          description: Dependency unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
       security:
       - bearerAuth: []
     delete:
@@ -302,45 +322,41 @@ paths:
         "400":
           description: "Invalid JSON, UUID or requested status"
           content:
-            application/json:
+            application/problem+json:
               schema:
-                type: object
+                $ref: "#/components/schemas/ProblemResponse"
         "401":
           description: Access JWT required
           content:
-            application/json:
+            application/problem+json:
               schema:
-                type: object
+                $ref: "#/components/schemas/ProblemResponse"
         "403":
           description: Access denied
           content:
-            application/json:
+            application/problem+json:
               schema:
-                type: object
+                $ref: "#/components/schemas/ProblemResponse"
         "404":
           description: Product not found
           content:
-            application/json:
+            application/problem+json:
               schema:
-                type: object
+                $ref: "#/components/schemas/ProblemResponse"
         "409":
           description: Archived product or product referenced by orders
           content:
-            application/json:
+            application/problem+json:
               schema:
-                type: object
+                $ref: "#/components/schemas/ProblemResponse"
         "503":
           description: Dependency unavailable; deletion is blocked
           content:
-            application/json:
+            application/problem+json:
               schema:
-                type: object
+                $ref: "#/components/schemas/ProblemResponse"
         "204":
           description: Physically deleted
-          content:
-            application/json:
-              schema:
-                type: object
       security:
       - bearerAuth: []
   /api/v1/admin/products:
@@ -410,6 +426,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemResponse"
+        "200":
+          description: Product page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductPageResponse"
       security:
       - bearerAuth: []
     post:
@@ -427,33 +449,33 @@ paths:
         "400":
           description: Malformed JSON or UUID
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
+                $ref: "#/components/schemas/ProblemResponse"
         "401":
           description: Access JWT required
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
+                $ref: "#/components/schemas/ProblemResponse"
         "403":
           description: Access denied
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
+                $ref: "#/components/schemas/ProblemResponse"
         "422":
           description: Invalid product fields
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
+                $ref: "#/components/schemas/ProblemResponse"
         "503":
           description: Dependency unavailable
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
+                $ref: "#/components/schemas/ProblemResponse"
         "201":
           description: Created; Location points to the managed product
           content:
@@ -524,6 +546,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemResponse"
+        "200":
+          description: Own product page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductPageResponse"
       security:
       - bearerAuth: []
     post:
@@ -541,33 +569,33 @@ paths:
         "400":
           description: Malformed JSON or UUID
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
+                $ref: "#/components/schemas/ProblemResponse"
         "401":
           description: Access JWT required
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
+                $ref: "#/components/schemas/ProblemResponse"
         "403":
           description: Access denied
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
+                $ref: "#/components/schemas/ProblemResponse"
         "422":
           description: Invalid product fields
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
+                $ref: "#/components/schemas/ProblemResponse"
         "503":
           description: Dependency unavailable
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
+                $ref: "#/components/schemas/ProblemResponse"
         "201":
           description: Created; Location points to the managed product
           content:
@@ -599,35 +627,41 @@ paths:
         "400":
           description: "Invalid JSON, UUID or requested status"
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
+                $ref: "#/components/schemas/ProblemResponse"
         "401":
           description: Access JWT required
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
+                $ref: "#/components/schemas/ProblemResponse"
         "403":
           description: Access denied
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
+                $ref: "#/components/schemas/ProblemResponse"
         "404":
           description: Product not found
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
+                $ref: "#/components/schemas/ProblemResponse"
         "409":
           description: Archived product or product referenced by orders
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
+                $ref: "#/components/schemas/ProblemResponse"
         "503":
           description: Dependency unavailable; deletion is blocked
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "200":
+          description: Product status
           content:
             application/json:
               schema:
@@ -657,35 +691,41 @@ paths:
         "400":
           description: "Invalid JSON, UUID or requested status"
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
+                $ref: "#/components/schemas/ProblemResponse"
         "401":
           description: Access JWT required
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
+                $ref: "#/components/schemas/ProblemResponse"
         "403":
           description: Access denied
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
+                $ref: "#/components/schemas/ProblemResponse"
         "404":
           description: Product not found
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
+                $ref: "#/components/schemas/ProblemResponse"
         "409":
           description: Archived product or product referenced by orders
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ManagedProductResponse"
+                $ref: "#/components/schemas/ProblemResponse"
         "503":
           description: Dependency unavailable; deletion is blocked
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "200":
+          description: Product status
           content:
             application/json:
               schema:
@@ -913,6 +953,65 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemResponse"
+  /api/v1/admin/sellers:
+    get:
+      tags:
+      - admin-seller-controller
+      summary: Find a seller for admin product creation
+      description: Literal substring of company/email; order by company name then
+        sellerId. sellerId is auth.users.id.
+      operationId: search
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+      - name: page
+        in: query
+        schema:
+          type: integer
+          default: 0
+          minimum: 0
+      - name: size
+        in: query
+        schema:
+          type: integer
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: Seller options
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SellerOptionPageResponse"
+        "400":
+          description: Invalid query
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "401":
+          description: Access JWT required
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "403":
+          description: Admin required
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "503":
+          description: Auth unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+      security:
+      - bearerAuth: []
 components:
   schemas:
     SaveProductRequest:
@@ -930,9 +1029,8 @@ components:
           - string
           - "null"
         price:
-          type:
-          - string
-          - "null"
+          type: integer
+          format: int64
           minimum: 1
         categoryId:
           type:
@@ -1010,10 +1108,13 @@ components:
       - categoryId
       - categoryName
       - categorySlug
+      - companyName
       - createdAt
+      - description
       - id
       - images
       - price
+      - sellerDescription
       - sellerId
       - status
       - title
@@ -1036,13 +1137,6 @@ components:
       required:
       - mediaId
       - sortOrder
-    StatusRequest:
-      type: object
-      properties:
-        status:
-          type:
-          - string
-          - "null"
     ProblemResponse:
       type: object
       description: Ошибка в формате Problem Details
@@ -1080,6 +1174,39 @@ components:
       - timestamp
       - title
       - type
+    StatusRequest:
+      type: object
+      properties:
+        status:
+          type:
+          - string
+          - "null"
+          enum:
+          - ACTIVE
+          - HIDDEN
+      required:
+      - status
+    ManagedProductPageResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ManagedProductResponse"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - items
+      - page
+      - size
+      - total
     ProductPageResponse:
       type: object
       description: Страница найденных товаров
@@ -1243,6 +1370,42 @@ components:
       - parentId
       - slug
       - sortOrder
+    SellerOptionPageResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SellerOptionResponse"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - items
+      - page
+      - size
+      - total
+    SellerOptionResponse:
+      type: object
+      properties:
+        sellerId:
+          type: string
+          format: uuid
+        companyName:
+          type: string
+        email:
+          type:
+          - string
+          - "null"
+      required:
+      - companyName
+      - sellerId
   securitySchemes:
     bearerAuth:
       type: http

@@ -7,6 +7,8 @@ import catalog.exception.InvalidCatalogQueryException
 import catalog.web.dto.ManagedProductResponse
 import catalog.web.dto.error.ProblemResponse
 import catalog.web.mapper.ManagedProductMapper
+import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.responses.ApiResponses
@@ -25,14 +27,15 @@ import java.util.UUID
 @Tag(name = "Managed products")
 @SecurityRequirement(name = "bearerAuth")
 @ApiResponses(
-    ApiResponse(responseCode = "400", description = "Invalid JSON, UUID or requested status"),
-    ApiResponse(responseCode = "401", description = "Access JWT required"),
-    ApiResponse(responseCode = "403", description = "Access denied"),
-    ApiResponse(responseCode = "404", description = "Product not found"),
-    ApiResponse(responseCode = "409", description = "Archived product or product referenced by orders"),
-    ApiResponse(responseCode = "503", description = "Dependency unavailable; deletion is blocked"),
+    ApiResponse(responseCode = "400", description = "Invalid JSON, UUID or requested status", content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemResponse::class))]),
+    ApiResponse(responseCode = "401", description = "Access JWT required", content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemResponse::class))]),
+    ApiResponse(responseCode = "403", description = "Access denied", content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemResponse::class))]),
+    ApiResponse(responseCode = "404", description = "Product not found", content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemResponse::class))]),
+    ApiResponse(responseCode = "409", description = "Archived product or product referenced by orders", content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemResponse::class))]),
+    ApiResponse(responseCode = "503", description = "Dependency unavailable; deletion is blocked", content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemResponse::class))]),
 )
 class ProductLifecycleController(private val service: ProductCatalogService, private val mapper: ManagedProductMapper) {
+    @ApiResponse(responseCode = "200", description = "Product status", content = [Content(mediaType = "application/json", schema = Schema(implementation = ManagedProductResponse::class))])
     @PatchMapping("/seller/products/{id}/status", "/admin/products/{id}/status", consumes = ["application/json"])
     @Transactional
     @Operation(summary = "Switch ACTIVE and HIDDEN; ARCHIVED is terminal; same status is idempotent")
@@ -49,7 +52,7 @@ class ProductLifecycleController(private val service: ProductCatalogService, pri
     @Transactional
     @Operation(summary = "Delete an unordered product; archive an ordered product and return 409",
         description = "409 has only Problem Details; reload the product to read ARCHIVED. Commerce outage or malformed response returns 503 without changes.")
-    @ApiResponse(responseCode = "204", description = "Physically deleted")
+    @ApiResponse(responseCode = "204", description = "Physically deleted", content = [Content()])
     fun delete(@AuthenticationPrincipal actor: CatalogActor, @PathVariable id: UUID, request: HttpServletRequest): ResponseEntity<*> {
         val result = service.remove(actor, id)
         if (result.removed) return ResponseEntity.noContent().build<Void>()
@@ -58,5 +61,5 @@ class ProductLifecycleController(private val service: ProductCatalogService, pri
             ProblemResponse("about:blank", "Conflict", 409, result.conflict ?: "Product archived", request.requestURI, Instant.now()))
     }
 
-    data class StatusRequest(val status: String? = null)
+    data class StatusRequest(@field:Schema(allowableValues = ["ACTIVE", "HIDDEN"], requiredMode = Schema.RequiredMode.REQUIRED) val status: String? = null)
 }

@@ -4,6 +4,7 @@ import catalog.common.enums.ProductStatus
 import java.time.Instant
 import java.util.UUID
 
+@io.swagger.v3.oas.annotations.media.Schema(requiredProperties = ["id", "title", "description", "price", "categoryId", "categoryName", "categorySlug", "images", "sellerId", "companyName", "sellerDescription", "status", "createdAt", "updatedAt"])
 data class ManagedProductResponse(
     val id: UUID, val title: String, val description: String?, val price: Long,
     val categoryId: UUID, val categoryName: String, val categorySlug: String,

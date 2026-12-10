@@ -51,3 +51,26 @@ fake history service or order schema is introduced: the real deployment must pro
 GET /internal/orders/has-product/{id} and CATALOG_COMMERCE_INTERNAL_TOKEN. Until then,
 DELETE returns 503 and preserves the product. Both successful delete paths were checked
 with controlled HTTP responses, not with a working order service.
+
+## MAR-68 API contract
+
+Manual with real Auth and Catalog: ADMIN login 200; /admin/sellers?size=1 -> 200,
+total=2; q=seller.tech -> 200, total=1; size=101 -> 400.
+
+Auth directory integration checks admin-only access, literal/case-insensitive company/email
+search, stable pagination and invalid parameters against PostgreSQL. Catalog HTTP integration
+checks token forwarding and encoded query values. OpenAPI tests check success schemas,
+problem+json error schemas, 204 without a body, integer bonus price and hidden internal routes.
+The contract is documented in docs/product-management-api.md and the generated YAML snapshot.
+
+## Full verification
+
+2026-12-10: gradlew.bat build --console=plain --max-workers=2 passed for all modules.
+Auth: 74 tests, Catalog: 112 tests, Media: 12 tests, all without failures/errors/skips.
+Commerce has no tests or order-history implementation. GitHub Backend CI for US-3.2
+also passed. CI/deploy workflow definitions were not changed.
+
+Additional manual US-3.1 checks: guest upload 401, BUYER upload 403, >10 MiB 413,
+SVG 415, confirm before PUT 404, public metadata without ownerId. A confirmed image
+was linked to two products: detaching from one still caused Media DELETE 409;
+after detaching from both, DELETE returned 204. Real Auth/Catalog/Media/PostgreSQL/MinIO.
