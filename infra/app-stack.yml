@@ -108,7 +108,7 @@ services:
       labels:
         - "traefik.enable=true"
         - "traefik.docker.network=traefik-public"
-        - "traefik.http.routers.marketplace-catalog.rule=Host(`${APP_DOMAIN}`) && (PathPrefix(`/api/v1/products`) || PathPrefix(`/api/v1/categories`) || PathPrefix(`/api/v1/catalog`) || PathPrefix(`/api/v1/seller/products`) || PathPrefix(`/api/v1/admin/products`))"
+        - "traefik.http.routers.marketplace-catalog.rule=Host(`${APP_DOMAIN}`) && (PathPrefix(`/api/v1/products`) || PathPrefix(`/api/v1/categories`) || PathPrefix(`/api/v1/catalog`) || PathPrefix(`/api/v1/seller/products`) || PathPrefix(`/api/v1/admin/products`) || PathPrefix(`/api/v1/admin/sellers`))"
         - "traefik.http.routers.marketplace-catalog.entrypoints=websecure"
         - "traefik.http.routers.marketplace-catalog.tls.certresolver=letsencrypt"
         - "traefik.http.routers.marketplace-catalog.priority=100"

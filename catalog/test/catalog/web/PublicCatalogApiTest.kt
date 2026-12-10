@@ -7,6 +7,7 @@ import catalog.infrastructure.search.ProductDocument
 import catalog.infrastructure.search.ProductIndexInitializer
 import org.springframework.beans.factory.annotation.Autowired
 import com.sun.net.httpserver.HttpServer
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -248,6 +249,31 @@ class PublicCatalogApiTest : ElasticsearchUnitTestConfiguration() {
         assertEquals(200, snapshotResponse.statusCode())
         val snapshot = yamlMapper.readTree(snapshotResponse.body())
         assertEquals(generatedYaml, snapshot)
+    }
+
+    @Test
+    fun documentsManagedRoutesSuccessBodiesAndProblemErrors() {
+        val document = json.readTree(documentationRequest("/v3/api-docs").body())
+        val paths = document["paths"]
+        for (role in listOf("seller", "admin")) {
+            for ((suffix, method, success) in listOf(Triple("", "get", "200"), Triple("", "post", "201"),
+                Triple("/{id}", "get", "200"), Triple("/{id}", "put", "200"),
+                Triple("/{id}/status", "patch", "200"), Triple("/{id}", "delete", "204"))) {
+                val operation = paths["/api/v1/$role/products$suffix"][method]
+                assertFalse(operation["security"].isEmpty)
+                assertNotNull(operation["responses"][success], "$role $method $suffix")
+                if (success == "204") assertTrue(operation["responses"][success]["content"] == null)
+                else assertTrue(operation["responses"][success]["content"].has("application/json"))
+                for (error in listOf("400", "401", "403", "503"))
+                    assertTrue(operation["responses"][error]["content"].has("application/problem+json"), "$role $method $suffix $error")
+            }
+        }
+        assertNotNull(paths["/api/v1/admin/sellers"]["get"]["responses"]["200"])
+        val schemas = document["components"]["schemas"]
+        assertEquals("integer", schemas["SaveProductRequest"]["properties"]["price"]["type"].stringValue())
+        assertEquals("int64", schemas["SaveProductRequest"]["properties"]["price"]["format"].stringValue())
+        assertTrue(schemas["ManagedProductPageResponse"]["properties"].has("total"))
+        assertTrue(paths.propertyNames().none { it.startsWith("/internal/") })
     }
 
     private fun documentationRequest(path: String): HttpResponse<String> = client.send(

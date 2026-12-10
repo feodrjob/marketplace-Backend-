@@ -165,6 +165,17 @@ class ManagedProductHttpIntegrationTest {
         assertEquals(200, call("GET", "/seller/products/$own", jwt = token()).statusCode())
     }
 
+    @Test fun adminSellerDirectoryRequiresRoleAndForwardsAccessToken() {
+        assertEquals(401, call("GET", "/admin/sellers").statusCode())
+        assertEquals(403, call("GET", "/admin/sellers", jwt = token()).statusCode())
+        val response = call("GET", "/admin/sellers?q=Shop%20%2B%20%26%20test&page=0&size=1", jwt = token(role = "ROLE_ADMIN"))
+        assertEquals(200, response.statusCode(), response.body())
+        assertEquals("shop@example.org", json.readTree(response.body())["items"][0]["email"].asText())
+        assertTrue(java.net.URLDecoder.decode(directoryQuery, Charsets.UTF_8).contains("q=Shop + & test"), directoryQuery)
+        assertTrue(directoryAuth.startsWith("Bearer "))
+        assertEquals(400, call("GET", "/admin/sellers?size=101", jwt = token(role = "ROLE_ADMIN")).statusCode())
+    }
+
     private fun draft(title: String, price: Long = 10) = """{"title":"$title","price":$price,"categoryId":"$category"}"""
 
     private fun call(method: String, path: String, body: String? = null, jwt: String? = null): HttpResponse<String> {
@@ -179,6 +190,8 @@ class ManagedProductHttpIntegrationTest {
             .expiration(Date.from(expires)).signWith(Keys.hmacShaKeyFor(SECRET.toByteArray())).compact()
 
     companion object {
+        @Volatile private var directoryQuery = ""
+        @Volatile private var directoryAuth = ""
         @Volatile private var historyBody = "{\"hasOrders\":false}"
         @Volatile private var historyStatus = 200
         @Volatile private var mediaItems = "[]"
@@ -189,6 +202,14 @@ class ManagedProductHttpIntegrationTest {
             createContext("/api/v1/sellers/") { exchange ->
                 val seller = exchange.requestURI.path.split('/')[4]
                 val bytes = """{"sellerId":"$seller","companyName":"Shop","description":null}""".toByteArray()
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.sendResponseHeaders(200, bytes.size.toLong())
+                exchange.responseBody.use { it.write(bytes) }
+            }
+            createContext("/api/v1/admin/sellers") { exchange ->
+                directoryQuery = exchange.requestURI.rawQuery ?: ""
+                directoryAuth = exchange.requestHeaders.getFirst("Authorization") ?: ""
+                val bytes = """{"items":[{"sellerId":"00000000-0000-0000-0000-000000000001","companyName":"Shop","email":"shop@example.org"}],"page":0,"size":1,"total":1}""".toByteArray()
                 exchange.responseHeaders.add("Content-Type", "application/json")
                 exchange.sendResponseHeaders(200, bytes.size.toLong())
                 exchange.responseBody.use { it.write(bytes) }
