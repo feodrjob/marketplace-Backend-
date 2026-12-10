@@ -35,7 +35,7 @@ class ManagedProductHttpIntegrationTest {
     private val foreign = UUID.fromString("00000000-0000-0000-0000-000000000002")
 
     @BeforeEach fun seed() {
-        mediaItems = "[]"; mediaStatus = 200
+        mediaItems = "[]"; mediaStatus = 200; historyBody = "{\"hasOrders\":false}"; historyStatus = 200
         jdbc.execute("TRUNCATE catalog.products, catalog.categories CASCADE")
         jdbc.update("INSERT INTO catalog.categories(id,name,slug) VALUES (?,?,?)", category, "Books", "books")
         for ((id, seller, status) in listOf(Triple(own, owner, "HIDDEN"), Triple(foreign, other, "ARCHIVED"))) {
@@ -126,6 +126,45 @@ class ManagedProductHttpIntegrationTest {
         assertEquals(503, call("POST", "/seller/products", body, token()).statusCode())
     }
 
+    @Test fun changesStatusAndKeepsArchivedTerminal() {
+        val hidden = """{"status":"HIDDEN"}"""
+        val active = """{"status":"ACTIVE"}"""
+        assertEquals(200, call("PATCH", "/seller/products/$own/status", hidden, token()).statusCode())
+        assertEquals(200, call("PATCH", "/seller/products/$own/status", active, token()).statusCode())
+        assertEquals(200, call("PATCH", "/admin/products/$own/status", hidden, token(role = "ROLE_ADMIN")).statusCode())
+        assertEquals(403, call("PATCH", "/seller/products/$foreign/status", active, token()).statusCode())
+        assertEquals(409, call("PATCH", "/admin/products/$foreign/status", active, token(role = "ROLE_ADMIN")).statusCode())
+        assertEquals(400, call("PATCH", "/seller/products/$own/status", """{"status":"ARCHIVED"}""", token()).statusCode())
+        assertEquals(400, call("PATCH", "/seller/products/$own/status", "{}", token()).statusCode())
+    }
+
+    @Test fun deletesUnorderedAndCommitsArchiveForOrderedProduct() {
+        assertEquals(403, call("DELETE", "/seller/products/$foreign", jwt = token()).statusCode())
+        val deleted = call("DELETE", "/seller/products/$own", jwt = token())
+        assertEquals(204, deleted.statusCode(), deleted.body())
+        assertTrue(deleted.body().isEmpty())
+        assertEquals(404, call("GET", "/seller/products/$own", jwt = token()).statusCode())
+        historyBody = """{"hasOrders":true}"""
+        val created = json.readTree(call("POST", "/seller/products", draft("Ordered"), token()).body())
+        val id = created["id"].asText()
+        val archived = call("DELETE", "/seller/products/$id", jwt = token())
+        assertEquals(409, archived.statusCode(), archived.body())
+        assertTrue(archived.headers().firstValue("Content-Type").get().startsWith("application/problem+json"))
+        assertEquals("ARCHIVED", json.readTree(call("GET", "/seller/products/$id", jwt = token()).body())["status"].asText())
+        assertEquals(409, call("PATCH", "/seller/products/$id/status", """{"status":"ACTIVE"}""", token()).statusCode())
+    }
+
+    @Test fun blocksDeletionWhenCommerceFailsOrReturnsMissingBoolean() {
+        for (body in listOf("{}", "{\"hasOrders\":null}", "{\"hasOrders\":\"false\"}", "{\"hasOrders\":0}", "malformed")) {
+            historyBody = body
+            assertEquals(503, call("DELETE", "/seller/products/$own", jwt = token()).statusCode(), body)
+            assertEquals("HIDDEN", jdbc.queryForObject("SELECT status FROM catalog.products WHERE id=?", String::class.java, own))
+        }
+        historyStatus = 503
+        assertEquals(503, call("DELETE", "/seller/products/$own", jwt = token()).statusCode())
+        assertEquals(200, call("GET", "/seller/products/$own", jwt = token()).statusCode())
+    }
+
     private fun draft(title: String, price: Long = 10) = """{"title":"$title","price":$price,"categoryId":"$category"}"""
 
     private fun call(method: String, path: String, body: String? = null, jwt: String? = null): HttpResponse<String> {
@@ -140,6 +179,8 @@ class ManagedProductHttpIntegrationTest {
             .expiration(Date.from(expires)).signWith(Keys.hmacShaKeyFor(SECRET.toByteArray())).compact()
 
     companion object {
+        @Volatile private var historyBody = "{\"hasOrders\":false}"
+        @Volatile private var historyStatus = 200
         @Volatile private var mediaItems = "[]"
         @Volatile private var mediaStatus = 200
         private const val SECRET = "marketplace-auth-default-secret-key-for-development-32bytes!"
@@ -150,6 +191,13 @@ class ManagedProductHttpIntegrationTest {
                 val bytes = """{"sellerId":"$seller","companyName":"Shop","description":null}""".toByteArray()
                 exchange.responseHeaders.add("Content-Type", "application/json")
                 exchange.sendResponseHeaders(200, bytes.size.toLong())
+                exchange.responseBody.use { it.write(bytes) }
+            }
+            createContext("/internal/orders/has-product/") { exchange ->
+                assertEquals("test-internal-token", exchange.requestHeaders.getFirst("X-Internal-Token"))
+                val bytes = historyBody.toByteArray()
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.sendResponseHeaders(historyStatus, bytes.size.toLong())
                 exchange.responseBody.use { it.write(bytes) }
             }
             createContext("/internal/media/lookup") { exchange ->
@@ -165,6 +213,8 @@ class ManagedProductHttpIntegrationTest {
             registry.add("spring.datasource.url", postgres::getJdbcUrl)
             registry.add("spring.datasource.username", postgres::getUsername)
             registry.add("spring.datasource.password", postgres::getPassword)
+            registry.add("catalog.commerce.internal-token") { "test-internal-token" }
+            registry.add("catalog.commerce.base-url") { "http://127.0.0.1:${auth.address.port}" }
             registry.add("catalog.media.internal-token") { "test-internal-token" }
             registry.add("catalog.media.base-url") { "http://127.0.0.1:${auth.address.port}" }
             registry.add("catalog.auth.base-url") { "http://127.0.0.1:${auth.address.port}" }
