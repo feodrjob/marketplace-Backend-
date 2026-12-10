@@ -19,6 +19,329 @@ tags:
 - name: Products
   description: Публичный поиск и карточки товаров
 paths:
+  /api/v1/admin/products/{id}:
+    get:
+      tags:
+      - Managed products
+      operationId: get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "400":
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "401":
+          description: Access JWT required
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "403":
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "503":
+          description: Dependency unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "404":
+          description: Product not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+      security:
+      - bearerAuth: []
+    put:
+      tags:
+      - Managed products
+      summary: Fully replace product fields; owner and status remain unchanged
+      operationId: update
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveProductRequest"
+        required: true
+      responses:
+        "400":
+          description: Malformed JSON or UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "401":
+          description: Access JWT required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "403":
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "422":
+          description: Invalid product fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "503":
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "404":
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+      security:
+      - bearerAuth: []
+  /api/v1/seller/products/{id}:
+    get:
+      tags:
+      - Managed products
+      operationId: get_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "400":
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "401":
+          description: Access JWT required
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "403":
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "503":
+          description: Dependency unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "404":
+          description: Product not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+      security:
+      - bearerAuth: []
+    put:
+      tags:
+      - Managed products
+      summary: Fully replace product fields; owner and status remain unchanged
+      operationId: update_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveProductRequest"
+        required: true
+      responses:
+        "400":
+          description: Malformed JSON or UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "401":
+          description: Access JWT required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "403":
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "422":
+          description: Invalid product fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "503":
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "404":
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+      security:
+      - bearerAuth: []
+  /api/v1/admin/products:
+    get:
+      tags:
+      - Managed products
+      summary: List managed products
+      description: "createdAt DESC, id ASC; unknown and duplicate parameters return\
+        \ 400"
+      operationId: all
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+          default: 0
+          minimum: 0
+      - name: size
+        in: query
+        schema:
+          type: integer
+          default: 20
+          maximum: 100
+          minimum: 1
+      - name: "f[status]"
+        in: query
+        description: "ACTIVE,HIDDEN,ARCHIVED; OR within a field"
+        schema:
+          type: string
+      - name: "f[categoryId]"
+        in: query
+        description: Comma-separated values
+        schema:
+          type: string
+      - name: "f[category]"
+        in: query
+        description: Comma-separated values
+        schema:
+          type: string
+      - name: "f[sellerId]"
+        in: query
+        description: Comma-separated values
+        schema:
+          type: string
+      responses:
+        "400":
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "401":
+          description: Access JWT required
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "403":
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "503":
+          description: Dependency unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - Managed products
+      summary: Create an ACTIVE product; price is an integer number of bonuses
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveProductRequest"
+        required: true
+      responses:
+        "400":
+          description: Malformed JSON or UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "401":
+          description: Access JWT required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "403":
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "422":
+          description: Invalid product fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "503":
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "201":
+          description: Created; Location points to the managed product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+      security:
+      - bearerAuth: []
   /api/v1/seller/products:
     get:
       tags:
@@ -83,94 +406,54 @@ paths:
                 $ref: "#/components/schemas/ProblemResponse"
       security:
       - bearerAuth: []
-  /api/v1/admin/products/{id}:
-    get:
+    post:
       tags:
       - Managed products
-      operationId: get
-      parameters:
-      - name: id
-        in: path
+      summary: Create an ACTIVE product; price is an integer number of bonuses
+      operationId: create_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveProductRequest"
         required: true
-        schema:
-          type: string
-          format: uuid
       responses:
         "400":
-          description: Invalid request
+          description: Malformed JSON or UUID
           content:
-            application/problem+json:
+            application/json:
               schema:
-                $ref: "#/components/schemas/ProblemResponse"
+                $ref: "#/components/schemas/ManagedProductResponse"
         "401":
           description: Access JWT required
           content:
-            application/problem+json:
+            application/json:
               schema:
-                $ref: "#/components/schemas/ProblemResponse"
+                $ref: "#/components/schemas/ManagedProductResponse"
         "403":
           description: Access denied
           content:
-            application/problem+json:
+            application/json:
               schema:
-                $ref: "#/components/schemas/ProblemResponse"
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "422":
+          description: Invalid product fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
         "503":
           description: Dependency unavailable
           content:
-            application/problem+json:
+            application/json:
               schema:
-                $ref: "#/components/schemas/ProblemResponse"
-        "404":
-          description: Product not found
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "201":
+          description: Created; Location points to the managed product
           content:
-            application/problem+json:
+            application/json:
               schema:
-                $ref: "#/components/schemas/ProblemResponse"
-      security:
-      - bearerAuth: []
-  /api/v1/seller/products/{id}:
-    get:
-      tags:
-      - Managed products
-      operationId: get_1
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "400":
-          description: Invalid request
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemResponse"
-        "401":
-          description: Access JWT required
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemResponse"
-        "403":
-          description: Access denied
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemResponse"
-        "503":
-          description: Dependency unavailable
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemResponse"
-        "404":
-          description: Product not found
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemResponse"
+                $ref: "#/components/schemas/ManagedProductResponse"
       security:
       - bearerAuth: []
   /api/v1/catalog/products:
@@ -394,77 +677,129 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemResponse"
-  /api/v1/admin/products:
-    get:
-      tags:
-      - Managed products
-      summary: List managed products
-      description: "createdAt DESC, id ASC; unknown and duplicate parameters return\
-        \ 400"
-      operationId: all
-      parameters:
-      - name: page
-        in: query
-        schema:
-          type: integer
-          default: 0
-          minimum: 0
-      - name: size
-        in: query
-        schema:
-          type: integer
-          default: 20
-          maximum: 100
-          minimum: 1
-      - name: "f[status]"
-        in: query
-        description: "ACTIVE,HIDDEN,ARCHIVED; OR within a field"
-        schema:
-          type: string
-      - name: "f[categoryId]"
-        in: query
-        description: Comma-separated values
-        schema:
-          type: string
-      - name: "f[category]"
-        in: query
-        description: Comma-separated values
-        schema:
-          type: string
-      - name: "f[sellerId]"
-        in: query
-        description: Comma-separated values
-        schema:
-          type: string
-      responses:
-        "400":
-          description: Invalid request
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemResponse"
-        "401":
-          description: Access JWT required
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemResponse"
-        "403":
-          description: Access denied
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemResponse"
-        "503":
-          description: Dependency unavailable
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemResponse"
-      security:
-      - bearerAuth: []
 components:
   schemas:
+    SaveProductRequest:
+      type: object
+      properties:
+        title:
+          type:
+          - string
+          - "null"
+          description: Trimmed before validation
+          maxLength: 255
+          minLength: 1
+        description:
+          type:
+          - string
+          - "null"
+        price:
+          type:
+          - string
+          - "null"
+          minimum: 1
+        categoryId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        imageIds:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+            format: uuid
+          uniqueItems: true
+        sellerId:
+          type:
+          - string
+          - "null"
+          format: uuid
+          description: Required only for admin create; forbidden for seller and updates
+      required:
+      - categoryId
+      - price
+      - title
+    ManagedProductResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type:
+          - string
+          - "null"
+        price:
+          type: integer
+          format: int64
+        categoryId:
+          type: string
+          format: uuid
+        categoryName:
+          type: string
+        categorySlug:
+          type: string
+        images:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductImageResponse"
+        sellerId:
+          type: string
+          format: uuid
+        companyName:
+          type:
+          - string
+          - "null"
+        sellerDescription:
+          type:
+          - string
+          - "null"
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - HIDDEN
+          - ARCHIVED
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - categoryId
+      - categoryName
+      - categorySlug
+      - createdAt
+      - id
+      - images
+      - price
+      - sellerId
+      - status
+      - title
+      - updatedAt
+    ProductImageResponse:
+      type: object
+      description: Ссылка на изображение товара
+      properties:
+        mediaId:
+          type: string
+          format: uuid
+          description: "Идентификатор файла в Media, URL получается через API Media"
+          example: 00000000-0000-0000-0000-000000000201
+        sortOrder:
+          type: integer
+          format: int32
+          description: "Порядок изображения, меньшее число означает более ранний п\
+            оказ"
+          example: 0
+      required:
+      - mediaId
+      - sortOrder
     ProblemResponse:
       type: object
       description: Ошибка в формате Problem Details
@@ -502,24 +837,6 @@ components:
       - timestamp
       - title
       - type
-    ProductImageResponse:
-      type: object
-      description: Ссылка на изображение товара
-      properties:
-        mediaId:
-          type: string
-          format: uuid
-          description: "Идентификатор файла в Media, URL получается через API Media"
-          example: 00000000-0000-0000-0000-000000000201
-        sortOrder:
-          type: integer
-          format: int32
-          description: "Порядок изображения, меньшее число означает более ранний п\
-            оказ"
-          example: 0
-      required:
-      - mediaId
-      - sortOrder
     ProductPageResponse:
       type: object
       description: Страница найденных товаров

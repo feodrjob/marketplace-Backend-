@@ -14,6 +14,12 @@ import org.springframework.context.annotation.Configuration
 @Configuration
 class CatalogDomainConfig {
     @Bean
+    fun productCatalogService(categories: CategoryRepository, products: ProductRepository,
+        store: catalog.domain.repository.ProductCatalogStore, sellers: SellerShopLookup,
+        media: catalog.domain.repository.MediaFileLookup, orders: catalog.domain.repository.OrderHistoryLookup) =
+        catalog.domain.service.ProductCatalogService(categories, products, store, sellers, media, orders)
+
+    @Bean
     fun managedProductReader(products: ProductRepository, categories: CategoryRepository) =
         catalog.domain.service.ManagedProductReader(products, categories)
 
