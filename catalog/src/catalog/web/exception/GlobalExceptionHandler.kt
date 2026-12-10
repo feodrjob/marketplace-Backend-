@@ -1,5 +1,6 @@
 package catalog.web.exception
 
+import catalog.exception.ProductArchivedException
 import catalog.exception.InvalidProductCommandException
 import catalog.exception.CatalogDependencyException
 import org.springframework.http.converter.HttpMessageNotReadableException
@@ -57,6 +58,10 @@ class GlobalExceptionHandler {
     @ExceptionHandler(InvalidProductCommandException::class)
     fun invalidProduct(exception: InvalidProductCommandException, request: HttpServletRequest): ResponseEntity<ProblemResponse> =
         problem(HttpStatus.UNPROCESSABLE_CONTENT, exception.message ?: "Invalid product", request)
+
+    @ExceptionHandler(ProductArchivedException::class)
+    fun archived(exception: ProductArchivedException, request: HttpServletRequest): ResponseEntity<ProblemResponse> =
+        problem(HttpStatus.CONFLICT, exception.message ?: "Product archived", request)
 
     private fun problem(status: HttpStatus, detail: String, request: HttpServletRequest): ResponseEntity<ProblemResponse> {
         val body = ProblemResponse(

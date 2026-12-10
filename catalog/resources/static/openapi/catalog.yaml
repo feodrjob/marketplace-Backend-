@@ -121,6 +121,66 @@ paths:
                 $ref: "#/components/schemas/ManagedProductResponse"
       security:
       - bearerAuth: []
+    delete:
+      tags:
+      - Managed products
+      summary: Delete an unordered product; archive an ordered product and return
+        409
+      description: 409 has only Problem Details; reload the product to read ARCHIVED.
+        Commerce outage or malformed response returns 503 without changes.
+      operationId: delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "400":
+          description: "Invalid JSON, UUID or requested status"
+          content:
+            application/json:
+              schema:
+                type: object
+        "401":
+          description: Access JWT required
+          content:
+            application/json:
+              schema:
+                type: object
+        "403":
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                type: object
+        "404":
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                type: object
+        "409":
+          description: Archived product or product referenced by orders
+          content:
+            application/json:
+              schema:
+                type: object
+        "503":
+          description: Dependency unavailable; deletion is blocked
+          content:
+            application/json:
+              schema:
+                type: object
+        "204":
+          description: Physically deleted
+          content:
+            application/json:
+              schema:
+                type: object
+      security:
+      - bearerAuth: []
   /api/v1/seller/products/{id}:
     get:
       tags:
@@ -221,6 +281,66 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ManagedProductResponse"
+      security:
+      - bearerAuth: []
+    delete:
+      tags:
+      - Managed products
+      summary: Delete an unordered product; archive an ordered product and return
+        409
+      description: 409 has only Problem Details; reload the product to read ARCHIVED.
+        Commerce outage or malformed response returns 503 without changes.
+      operationId: delete_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "400":
+          description: "Invalid JSON, UUID or requested status"
+          content:
+            application/json:
+              schema:
+                type: object
+        "401":
+          description: Access JWT required
+          content:
+            application/json:
+              schema:
+                type: object
+        "403":
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                type: object
+        "404":
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                type: object
+        "409":
+          description: Archived product or product referenced by orders
+          content:
+            application/json:
+              schema:
+                type: object
+        "503":
+          description: Dependency unavailable; deletion is blocked
+          content:
+            application/json:
+              schema:
+                type: object
+        "204":
+          description: Physically deleted
+          content:
+            application/json:
+              schema:
+                type: object
       security:
       - bearerAuth: []
   /api/v1/admin/products:
@@ -450,6 +570,122 @@ paths:
                 $ref: "#/components/schemas/ManagedProductResponse"
         "201":
           description: Created; Location points to the managed product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+      security:
+      - bearerAuth: []
+  /api/v1/seller/products/{id}/status:
+    patch:
+      tags:
+      - Managed products
+      summary: Switch ACTIVE and HIDDEN; ARCHIVED is terminal; same status is idempotent
+      operationId: status
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusRequest"
+        required: true
+      responses:
+        "400":
+          description: "Invalid JSON, UUID or requested status"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "401":
+          description: Access JWT required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "403":
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "404":
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "409":
+          description: Archived product or product referenced by orders
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "503":
+          description: Dependency unavailable; deletion is blocked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+      security:
+      - bearerAuth: []
+  /api/v1/admin/products/{id}/status:
+    patch:
+      tags:
+      - Managed products
+      summary: Switch ACTIVE and HIDDEN; ARCHIVED is terminal; same status is idempotent
+      operationId: status_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusRequest"
+        required: true
+      responses:
+        "400":
+          description: "Invalid JSON, UUID or requested status"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "401":
+          description: Access JWT required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "403":
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "404":
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "409":
+          description: Archived product or product referenced by orders
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "503":
+          description: Dependency unavailable; deletion is blocked
           content:
             application/json:
               schema:
@@ -800,6 +1036,13 @@ components:
       required:
       - mediaId
       - sortOrder
+    StatusRequest:
+      type: object
+      properties:
+        status:
+          type:
+          - string
+          - "null"
     ProblemResponse:
       type: object
       description: Ошибка в формате Problem Details

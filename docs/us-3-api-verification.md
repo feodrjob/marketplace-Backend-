@@ -34,3 +34,20 @@ upload ticket 200 -> presigned PUT 200 -> confirm 200 CONFIRMED -> public bytes 
 private lookup without token 403, with service token 200 and owner metadata;
 create with confirmed image 201; delete attached image 409; PUT without imageIds 200;
 delete detached image 204. No external service stubs were used in this flow.
+
+## US-3.4
+
+Manual HTTP with real Auth, Catalog and PostgreSQL, and a controlled Commerce HTTP fixture:
+HIDDEN -> 200; repeated HIDDEN -> 200; ACTIVE -> 200. Malformed Commerce response -> 503,
+product remains ACTIVE. hasOrders=true -> 409 and a subsequent GET confirms committed ARCHIVED;
+republish -> 409. hasOrders=false on a fresh product -> 204 with no body.
+
+Automated HTTP tests also cover foreign changes, admin status change, missing/invalid status,
+Commerce 503, missing/null/string/numeric hasOrders and physical removal. None of those
+Commerce failures may mutate the product.
+
+Commerce currently has no order-history implementation in the repository. No production
+fake history service or order schema is introduced: the real deployment must provide
+GET /internal/orders/has-product/{id} and CATALOG_COMMERCE_INTERNAL_TOKEN. Until then,
+DELETE returns 503 and preserves the product. Both successful delete paths were checked
+with controlled HTTP responses, not with a working order service.
