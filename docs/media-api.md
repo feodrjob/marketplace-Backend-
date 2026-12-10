@@ -7,14 +7,10 @@ PostgreSQL (`media.media_files`), MinIO и проверку ссылок в Cata
 Контракт соответствует `marketplace-docs/docs/analytics/api_specification.md`:
 JSON-инициализация → Presigned PUT → confirm, без multipart.
 
-Веб-слой сохранён отдельно в ветке `feat/media-web-layer`.
-`feat/media-layer-integration` содержит его копию и реализацию зависимостей.
-Обе задачи оставлены без коммитов в отдельных worktree: изменения физически
-хранятся в этих каталогах, а не в коммитах веток. До коммитов ветки нельзя
-считать переносимыми только по имени; рабочие каталоги необходимо сохранить.
-Контракт frontend/backend лежит в `marketplace-docs`, ветка
-`feat/frontend-backend-api-contract`. Ранее подготовленный Catalog OpenAPI
-остаётся в `feat/catalog-api-contract`, на котором основаны обе backend-ветки.
+Проверка 10.12.2026 подтвердила: HTTP-контроллеры, безопасность, доменный сервис,
+адаптер PostgreSQL и MinIO уже входят в `main`. Для US-3.1 не требуется повторно
+создавать веб-слой или восстанавливать старые незакоммиченные worktree.
+Подробные результаты и границы проверки: [US-3.1 verification](us-3.1-verification.md).
 
 ## Запуск
 
