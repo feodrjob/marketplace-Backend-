@@ -59,6 +59,7 @@ class ProductCatalogService(
         requireRole(actor, CatalogRole.SELLER)
         return select(query.categoryIds, query.categorySlugs)
             .filter { product -> product.sellerId == actor.accountId }
+            .filter { product -> query.statuses.isEmpty() || product.status in query.statuses }
     }
 
     // Возвращает товары всех продавцов.
