@@ -1,5 +1,7 @@
 package catalog.web.exception
 
+import catalog.exception.ManagedProductNotFoundException
+import catalog.exception.ProductAccessDeniedException
 import catalog.exception.SellerShopUnavailableException
 import catalog.exception.CategoryNotFoundException
 import catalog.exception.InvalidCatalogQueryException
@@ -34,7 +36,7 @@ class GlobalExceptionHandler {
         return problem(HttpStatus.BAD_REQUEST, detail, request)
     }
 
-    @ExceptionHandler(ProductNotFoundException::class, CategoryNotFoundException::class)
+    @ExceptionHandler(ProductNotFoundException::class, CategoryNotFoundException::class, ManagedProductNotFoundException::class)
     fun handleNotFound(exception: RuntimeException, request: HttpServletRequest): ResponseEntity<ProblemResponse> {
         return problem(HttpStatus.NOT_FOUND, exception.message ?: "Resource not found", request)
     }
@@ -44,6 +46,10 @@ class GlobalExceptionHandler {
         logger.error("Catalog dependency is unavailable", exception)
         return problem(HttpStatus.SERVICE_UNAVAILABLE, "Catalog dependency is temporarily unavailable", request)
     }
+
+    @ExceptionHandler(ProductAccessDeniedException::class)
+    fun forbidden(exception: ProductAccessDeniedException, request: HttpServletRequest): ResponseEntity<ProblemResponse> =
+        problem(HttpStatus.FORBIDDEN, exception.message ?: "Forbidden", request)
 
     private fun problem(status: HttpStatus, detail: String, request: HttpServletRequest): ResponseEntity<ProblemResponse> {
         val body = ProblemResponse(

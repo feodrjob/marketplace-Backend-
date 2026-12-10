@@ -34,6 +34,7 @@ services:
     environment:
       # Внутри Compose обращаемся к Auth по имени сервиса.
       CATALOG_AUTH_BASE_URL: http://auth:8081
+      AUTH_JWT_SECRET: "${AUTH_JWT_SECRET:-marketplace-auth-default-secret-key-for-development-32bytes!}"
       MEDIA_CATALOG_INTERNAL_TOKEN: "${MEDIA_CATALOG_INTERNAL_TOKEN:?Set MEDIA_CATALOG_INTERNAL_TOKEN in .env}"
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/marketplace?currentSchema=catalog,public
       SPRING_DATASOURCE_USERNAME: marketplace

@@ -203,7 +203,7 @@ class PublicCatalogApiTest : ElasticsearchUnitTestConfiguration() {
         val paths = document["paths"]
         assertEquals(
             setOf("/api/v1/catalog/products", "/api/v1/catalog/products/{id}", "/api/v1/catalog/categories"),
-            paths.propertyNames().toSet(),
+            paths.propertyNames().filter { it.startsWith("/api/v1/catalog/") }.toSet(),
         )
         val products = paths["/api/v1/catalog/products"]["get"]
         assertEquals("listCatalogProducts", products["operationId"].stringValue())
@@ -217,7 +217,7 @@ class PublicCatalogApiTest : ElasticsearchUnitTestConfiguration() {
         assertEquals(0, parameters.getValue("page")["schema"]["default"].asInt())
         assertFalse(parameters.getValue("sort")["schema"].has("default"))
         assertEquals(setOf("200", "400", "503"), products["responses"].propertyNames().toSet())
-        for (path in paths.propertyNames()) {
+        for (path in paths.propertyNames().filter { it.startsWith("/api/v1/catalog/") }) {
             val operation = paths[path]["get"]
             assertTrue(operation["security"] == null || operation["security"].isEmpty)
             assertTrue(operation["responses"]["400"]["content"].has("application/problem+json"))
