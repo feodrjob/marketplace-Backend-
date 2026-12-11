@@ -2,52 +2,58 @@ name: Deploy
 
 on:
   workflow_run:
-    workflows:
-      - Build
-    types:
-      - completed
-    branches:
-      - main
+    workflows: [Build]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: backend-production-deploy
+  cancel-in-progress: false
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
-    environment: production
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
-
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: production
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
 
-      - name: Prepare stack file
-        run: |
-          STACK_FILE_B64=$(base64 -w 0 infra/app-stack.yml)
-          printf 'STACK_FILE_B64=%s\n' "$STACK_FILE_B64" >> "$GITHUB_ENV"
-
-      - name: Upload stack and deploy over one SSH connection
+      - name: Prepare release and source fingerprints
         env:
-          STACK_FILE_B64: ${{ env.STACK_FILE_B64 }}
+          OWNER: ${{ github.repository_owner }}
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          # Do not let an older, slower build overwrite a newer main deployment.
+          [[ "$(git ls-remote origin refs/heads/main | cut -f1)" == "$DEPLOY_SHA" ]] || { echo 'Build is no longer the main tip'; exit 1; }
+          common=(gradlew gradle settings.gradle build.gradle gradle.properties auth/build.gradle catalog/build.gradle media/build.gradle commerce/build.gradle)
+          for service in auth catalog media; do
+            fingerprint=$(git ls-tree -r "$DEPLOY_SHA" -- "${common[@]}" "$service/" | sha256sum | cut -d' ' -f1)
+            printf '%s_FINGERPRINT=%s\n' "${service^^}" "$fingerprint" >> "$GITHUB_ENV"
+          done
+          minio_fingerprint=$(git ls-tree -r "$DEPLOY_SHA" -- infra/minio/ | sha256sum | cut -d' ' -f1)
+          printf 'MINIO_FINGERPRINT=%s\n' "$minio_fingerprint" >> "$GITHUB_ENV"
+          printf 'MEDIA_STACK_B64=%s\n' "$(base64 -w 0 infra/media-stack.yml)" >> "$GITHUB_ENV"
+          printf 'IMAGE_OWNER=%s\nDEPLOY_SHA=%s\n' "${OWNER,,}" "$DEPLOY_SHA" >> "$GITHUB_ENV"
+
+      - name: Pull and deploy changed services
         uses: appleboy/ssh-action@v1
+        env:
+          IMAGE_OWNER: ${{ env.IMAGE_OWNER }}
+          DEPLOY_SHA: ${{ env.DEPLOY_SHA }}
+          AUTH_FINGERPRINT: ${{ env.AUTH_FINGERPRINT }}
+          CATALOG_FINGERPRINT: ${{ env.CATALOG_FINGERPRINT }}
+          MEDIA_FINGERPRINT: ${{ env.MEDIA_FINGERPRINT }}
+          MINIO_FINGERPRINT: ${{ env.MINIO_FINGERPRINT }}
+          MEDIA_STACK_B64: ${{ env.MEDIA_STACK_B64 }}
         with:
           host: 87.242.102.190
           username: krefature
           key: ${{ secrets.DEPLOY_SSH_KEY }}
-          envs: STACK_FILE_B64
-          script: |
-            set -e
-            cd /opt/marketplace
-
-            set -a; source /opt/marketplace/.env; set +a
-            stack_tmp=$(mktemp /opt/marketplace/.app-stack.XXXXXX)
-            trap 'rm -f "$stack_tmp"' EXIT
-            printf '%s' "$STACK_FILE_B64" | base64 --decode > "$stack_tmp"
-            mv "$stack_tmp" /opt/marketplace/app-stack.yml
-
-            docker stack deploy \
-              -c /opt/marketplace/app-stack.yml \
-              --with-registry-auth \
-              --resolve-image always \
-              --detach=false \
-              marketplace
-
-            # Auth/catalog use Flyway on Spring startup; no Prisma commands.
+          envs: IMAGE_OWNER,DEPLOY_SHA,AUTH_FINGERPRINT,CATALOG_FINGERPRINT,MEDIA_FINGERPRINT,MINIO_FINGERPRINT,MEDIA_STACK_B64
+          command_timeout: 32m
+          script_path: deploy/deploy-backend.sh
