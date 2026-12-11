@@ -1,7 +1,7 @@
 package catalog.exception
 
 /**
- * Архивный товар нельзя снова опубликовать или скрыть.
+ * Архивный товар нельзя снова опубликовать, скрыть или изменить.
  *
  * <p>Ответ HTTP — 409. Статус [catalog.common.enums.ProductStatus.ARCHIVED] остаётся прежним.</p>
  *
@@ -9,8 +9,9 @@ package catalog.exception
  * @author lllnightlll
  * @see CatalogException
  */
-class ProductArchivedException : CatalogException(MESSAGE) {
+class ProductArchivedException(message: String = MESSAGE) : CatalogException(message) {
     companion object {
         const val MESSAGE = "Archived product cannot change status"
+        const val EDIT = "Archived product cannot be edited"
     }
 }

@@ -222,6 +222,18 @@ class ProductCatalogServiceTest {
         }
         assertEquals(ProductArchivedException.MESSAGE, rejected.message)
         assertEquals(ProductStatus.ARCHIVED, products.findById(created.id)?.status)
+
+        val edit = assertThrows(ProductArchivedException::class.java) {
+            catalog.update(seller, created.id, draft("Правка архива", null, 20, booksId, emptyList()))
+        }
+        assertEquals(ProductArchivedException.EDIT, edit.message)
+        val adminEdit = assertThrows(ProductArchivedException::class.java) {
+            catalog.update(admin, created.id, draft("Правка админа", null, 20, booksId, emptyList()))
+        }
+        assertEquals(ProductArchivedException.EDIT, adminEdit.message)
+        assertEquals("Книга", products.findById(created.id)?.title)
+        assertEquals(10L, products.findById(created.id)?.price)
+        assertEquals(ProductStatus.ARCHIVED, products.findById(created.id)?.status)
         assertThrows(InvalidProductCommandException::class.java) {
             catalog.changeStatus(seller, created.id, ProductStatus.ARCHIVED)
         }
