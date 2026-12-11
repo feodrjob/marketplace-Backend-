@@ -3,6 +3,7 @@ package catalog.integration
 import catalog.DAO.mapper.CategoryEntityMapper
 import catalog.DAO.mapper.ProductEntityMapper
 import catalog.DAO.repositoryImpl.CategoryModelRepositoryImpl
+import catalog.DAO.repositoryImpl.ProductCatalogStoreImpl
 import catalog.DAO.repositoryImpl.ProductModelRepositoryImpl
 import catalog.common.enums.ProductStatus
 import catalog.domain.model.AdminProductQuery
@@ -35,7 +36,6 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.Import
-import org.springframework.jdbc.core.JdbcTemplate
 import java.sql.Timestamp
 import java.time.Clock
 import java.time.Instant
@@ -47,12 +47,13 @@ import java.util.UUID
  *
  * <p>
  * Список, создание, правка, скрытие и удаление проходят через [ProductCatalogService].
- * Чтение идёт штатным адаптером JPA, запись — через порт кабинета в те же таблицы.
- * HTTP кабинета ещё не подключён, поэтому запросы продавца и админа вызываются напрямую.
+ * Чтение идёт штатным адаптером JPA, запись — через [ProductCatalogStoreImpl].
+ * Этот класс проверяет сценарии на сервисе и PostgreSQL, HTTP кабинет покрыт отдельно.
  * </p>
  */
 @Import(
     ProductModelRepositoryImpl::class,
+    ProductCatalogStoreImpl::class,
     ProductEntityMapper::class,
     CategoryModelRepositoryImpl::class,
     CategoryEntityMapper::class,
@@ -63,6 +64,9 @@ class Epic3CatalogIntegrationTest : DatabaseUnitTestConfiguration() {
 
     @Autowired
     private lateinit var products: ProductRepository
+
+    @Autowired
+    private lateinit var storedProducts: ProductCatalogStore
 
     private lateinit var sellers: InMemorySellerShopLookup
     private lateinit var media: InMemoryMediaFileLookup
@@ -90,7 +94,7 @@ class Epic3CatalogIntegrationTest : DatabaseUnitTestConfiguration() {
         catalog = ProductCatalogService(
             categories,
             products,
-            JdbcProductCatalogStore(jdbcTemplate),
+            storedProducts,
             sellers,
             media,
             orders,
@@ -328,58 +332,6 @@ class Epic3CatalogIntegrationTest : DatabaseUnitTestConfiguration() {
             timestamp,
         )
         return id
-    }
-
-    private class JdbcProductCatalogStore(
-        private val jdbc: JdbcTemplate,
-    ) : ProductCatalogStore {
-        override fun save(product: catalog.domain.model.ProductModel) {
-            val updated = jdbc.update(
-                """
-                UPDATE catalog.products
-                SET seller_id = ?, category_id = ?, title = ?, description = ?, price = ?, status = ?
-                WHERE id = ?
-                """.trimIndent(),
-                product.sellerId,
-                product.categoryId,
-                product.title,
-                product.description,
-                product.price,
-                product.status.name,
-                product.id,
-            )
-            if (updated == 0) {
-                jdbc.update(
-                    """
-                    INSERT INTO catalog.products
-                        (id, seller_id, category_id, title, description, price, status, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """.trimIndent(),
-                    product.id,
-                    product.sellerId,
-                    product.categoryId,
-                    product.title,
-                    product.description,
-                    product.price,
-                    product.status.name,
-                    Timestamp.from(product.createdAt),
-                    Timestamp.from(product.updatedAt),
-                )
-            }
-            jdbc.update("DELETE FROM catalog.product_images WHERE product_id = ?", product.id)
-            product.images.forEach { image ->
-                jdbc.update(
-                    "INSERT INTO catalog.product_images (product_id, media_id, sort_order) VALUES (?, ?, ?)",
-                    product.id,
-                    image.mediaId,
-                    image.sortOrder,
-                )
-            }
-        }
-
-        override fun delete(id: UUID) {
-            jdbc.update("DELETE FROM catalog.products WHERE id = ?", id)
-        }
     }
 
     private companion object {
