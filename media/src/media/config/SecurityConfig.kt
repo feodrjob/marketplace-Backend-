@@ -35,6 +35,7 @@ class SecurityConfig {
         }
         .authorizeHttpRequests {
             it.requestMatchers("/v3/api-docs/**", "/v3/api-docs.yaml", "/swagger-ui/**", "/swagger-ui.html", "/openapi/**", "/error").permitAll()
+                .requestMatchers(HttpMethod.POST, "/internal/media/lookup").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/media/*").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/media/upload", "/api/v1/media/*/confirm").hasAnyRole("SELLER", "ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/media/*").hasAnyRole("SELLER", "ADMIN")

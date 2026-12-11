@@ -21,7 +21,7 @@ jobs:
       packages: write
     strategy:
       matrix:
-        service: [auth, catalog]
+        service: [auth, catalog, media, minio]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -46,8 +46,8 @@ jobs:
       - name: Build and push
         uses: docker/build-push-action@v7
         with:
-          context: .
-          file: ${{ matrix.service }}/Dockerfile
+          context: ${{ matrix.service == 'minio' && 'infra/minio' || '.' }}
+          file: ${{ matrix.service == 'minio' && 'infra/minio/Dockerfile' || format('{0}/Dockerfile', matrix.service) }}
           platforms: linux/amd64
           push: true
           tags: |

@@ -19,17 +19,19 @@ import java.util.UUID
 class SellerProductQuery(
     categoryIds: Set<UUID>,
     categorySlugs: Set<String>,
+    statuses: Set<ProductStatus> = emptySet(),
 ) {
+    val statuses: Set<ProductStatus> = statuses.toSet()
     val categoryIds: Set<UUID> = categoryIds.toSet()
     val categorySlugs: Set<String> = categorySlugs.toSet()
 
     companion object {
-        private val FIELDS = setOf("category", "categoryId")
+        private val FIELDS = setOf("category", "categoryId", "status")
 
         // Собирает фильтры кабинета продавца.
         fun parse(filters: List<ProductFilterClause>): SellerProductQuery {
             val collected = CabinetFilters.collect(filters, FIELDS)
-            return SellerProductQuery(collected.categoryIds, collected.categorySlugs)
+            return SellerProductQuery(collected.categoryIds, collected.categorySlugs, collected.statuses)
         }
 
         fun all(): SellerProductQuery = SellerProductQuery(emptySet(), emptySet())

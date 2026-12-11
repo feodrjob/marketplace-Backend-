@@ -5,7 +5,7 @@ springdoc:
   api-docs:
     version: OPENAPI_3_1
   packages-to-scan: catalog.web.controller
-  paths-to-match: /api/v1/catalog/**
+  paths-to-match: /api/v1/**
   override-with-generic-response: false
   swagger-ui:
     disable-swagger-default-url: true
@@ -13,7 +13,13 @@ springdoc:
     tags-sorter: alpha
 
 catalog:
+  jwt:
+    secret: ${AUTH_JWT_SECRET:marketplace-auth-default-secret-key-for-development-32bytes!}
+  commerce:
+    base-url: ${CATALOG_COMMERCE_BASE_URL:http://localhost:8084}
+    internal-token: ${CATALOG_COMMERCE_INTERNAL_TOKEN:}
   media:
+    base-url: ${CATALOG_MEDIA_BASE_URL:http://localhost:8082}
     internal-token: ${MEDIA_CATALOG_INTERNAL_TOKEN:}
   auth:
     base-url: ${CATALOG_AUTH_BASE_URL:${AUTH_BASE_URL:http://localhost:8081}}
@@ -24,6 +30,9 @@ catalog:
     sync-enabled: ${CATALOG_SEARCH_SYNC_ENABLED:true}
 
 spring:
+  jackson:
+    deserialization:
+      accept-float-as-int: false
   application:
     name: catalog-service
   datasource:

@@ -34,6 +34,10 @@ class GlobalExceptionHandler {
     fun handleContentType(request: HttpServletRequest): ResponseEntity<ProblemResponse> =
         problem(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Use application/json to initiate an upload", request)
 
+    @ExceptionHandler(org.springframework.dao.DataAccessException::class)
+    fun handleDatabase(request: HttpServletRequest): ResponseEntity<ProblemResponse> =
+        problem(HttpStatus.SERVICE_UNAVAILABLE, "Media database is temporarily unavailable", request)
+
     private fun problem(status: HttpStatus, detail: String, request: HttpServletRequest) =
         ResponseEntity.status(status).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(
             ProblemResponse(title = status.reasonPhrase, status = status.value(), detail = detail, instance = request.requestURI),

@@ -129,9 +129,8 @@ class ProductCatalogServiceTest {
         assertThrows(ProductAccessDeniedException::class.java) {
             catalog.listAll(seller, AdminProductQuery.all())
         }
-        assertThrows(InvalidCatalogQueryException::class.java) {
-            SellerProductQuery.parse(listOf(ProductFilterClause("status", "ACTIVE", false)))
-        }
+        assertEquals(setOf(ProductStatus.ACTIVE),
+            SellerProductQuery.parse(listOf(ProductFilterClause("status", "ACTIVE", false))).statuses)
     }
 
     @Test

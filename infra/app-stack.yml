@@ -84,6 +84,12 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}?currentSchema=catalog,public
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET}
+      CATALOG_AUTH_BASE_URL: http://auth:8081
+      CATALOG_MEDIA_BASE_URL: ${CATALOG_MEDIA_BASE_URL:-http://media:8082}
+      MEDIA_CATALOG_INTERNAL_TOKEN: ${MEDIA_CATALOG_INTERNAL_TOKEN:-}
+      CATALOG_COMMERCE_BASE_URL: ${CATALOG_COMMERCE_BASE_URL:-http://commerce:8084}
+      CATALOG_COMMERCE_INTERNAL_TOKEN: ${CATALOG_COMMERCE_INTERNAL_TOKEN:-}
       SERVER_FORWARD_HEADERS_STRATEGY: framework
     networks:
       - traefik-public
@@ -102,7 +108,7 @@ services:
       labels:
         - "traefik.enable=true"
         - "traefik.docker.network=traefik-public"
-        - "traefik.http.routers.marketplace-catalog.rule=Host(`${APP_DOMAIN}`) && (PathPrefix(`/api/v1/products`) || PathPrefix(`/api/v1/categories`))"
+        - "traefik.http.routers.marketplace-catalog.rule=Host(`${APP_DOMAIN}`) && (PathPrefix(`/api/v1/products`) || PathPrefix(`/api/v1/categories`) || PathPrefix(`/api/v1/catalog`) || PathPrefix(`/api/v1/seller/products`) || PathPrefix(`/api/v1/admin/products`) || PathPrefix(`/api/v1/admin/sellers`))"
         - "traefik.http.routers.marketplace-catalog.entrypoints=websecure"
         - "traefik.http.routers.marketplace-catalog.tls.certresolver=letsencrypt"
         - "traefik.http.routers.marketplace-catalog.priority=100"
