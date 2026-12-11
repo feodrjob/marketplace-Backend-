@@ -51,7 +51,7 @@ jobs:
           MINIO_FINGERPRINT: ${{ env.MINIO_FINGERPRINT }}
           MEDIA_STACK_B64: ${{ env.MEDIA_STACK_B64 }}
         with:
-          host: 87.242.102.190
+          host: 87.242.118.9
           username: krefature
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           envs: IMAGE_OWNER,DEPLOY_SHA,AUTH_FINGERPRINT,CATALOG_FINGERPRINT,MEDIA_FINGERPRINT,MINIO_FINGERPRINT,MEDIA_STACK_B64
