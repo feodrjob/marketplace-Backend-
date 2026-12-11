@@ -87,10 +87,14 @@ class ProductCatalogService(
      * Полностью заменяет поля своего или, для администратора, любого товара.
      * @throws ManagedProductNotFoundException если товара нет
      * @throws ProductAccessDeniedException если продавец правит чужой товар
+     * @throws ProductArchivedException если товар уже архивный
      * @throws InvalidProductCommandException если поля или фото нельзя принять
      */
     fun update(actor: CatalogActor, productId: UUID, draft: ProductDraft): ProductModel {
         val current = requireManaged(actor, productId)
+        if (current.status == ProductStatus.ARCHIVED) {
+            throw ProductArchivedException(ProductArchivedException.EDIT)
+        }
         val product = checked(
             productId,
             current.sellerId,
