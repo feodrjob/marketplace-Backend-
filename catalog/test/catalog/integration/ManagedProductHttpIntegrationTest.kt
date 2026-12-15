@@ -176,6 +176,48 @@ class ManagedProductHttpIntegrationTest {
         assertEquals(400, call("GET", "/admin/sellers?size=101", jwt = token(role = "ROLE_ADMIN")).statusCode())
     }
 
+    @Test fun internalValidateBatchChecksTokenAndReturnsProductsAndImages() {
+        val activeId = UUID.randomUUID()
+        val coverId = UUID.randomUUID()
+        val secondId = UUID.randomUUID()
+        jdbc.update(
+            "INSERT INTO catalog.products(id,seller_id,category_id,title,price,status,created_at) VALUES (?,?,?,?,?,'ACTIVE','2026-12-01T00:00:00Z')",
+            activeId, owner, category, "Active Book", 350,
+        )
+        jdbc.update(
+            "INSERT INTO catalog.product_images(product_id,media_id,sort_order) VALUES (?,?,2),(?,?,0)",
+            activeId, secondId, activeId, coverId,
+        )
+
+        val unauthorized = http.send(
+            HttpRequest.newBuilder(URI("http://localhost:$port/internal/products/validate-batch"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("""{"productIds":["$activeId"]}"""))
+                .build(),
+            HttpResponse.BodyHandlers.ofString(),
+        )
+        assertEquals(403, unauthorized.statusCode())
+
+        val valid = http.send(
+            HttpRequest.newBuilder(URI("http://localhost:$port/internal/products/validate-batch"))
+                .header("Content-Type", "application/json")
+                .header("X-Internal-Token", "test-internal-token")
+                .POST(HttpRequest.BodyPublishers.ofString("""{"productIds":["$activeId","$own","${UUID.randomUUID()}"]}"""))
+                .build(),
+            HttpResponse.BodyHandlers.ofString(),
+        )
+        assertEquals(200, valid.statusCode(), valid.body())
+        val items = json.readTree(valid.body())["items"]
+        assertEquals(2, items.size())
+        assertEquals(activeId.toString(), items[0]["productId"].stringValue())
+        assertEquals("Shop", items[0]["companyName"].stringValue())
+        assertEquals(350L, items[0]["price"].asLong())
+        assertTrue(items[0]["available"].asBoolean())
+        assertEquals(coverId.toString(), items[0]["imageMediaId"].stringValue())
+        assertEquals(own.toString(), items[1]["productId"].stringValue())
+        assertFalse(items[1]["available"].asBoolean())
+    }
+
     private fun draft(title: String, price: Long = 10) = """{"title":"$title","price":$price,"categoryId":"$category"}"""
 
     private fun call(method: String, path: String, body: String? = null, jwt: String? = null): HttpResponse<String> {

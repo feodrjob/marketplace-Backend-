@@ -38,7 +38,7 @@ class SecurityConfig {
                 .requestMatchers("/api/v1/seller/**").hasRole("SELLER")
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/v1/catalog/**").permitAll()
-                .requestMatchers("/internal/media/**").permitAll()
+                .requestMatchers("/internal/media/**", "/internal/products/**").permitAll()
                 .anyRequest().denyAll()
         }
         .addFilterBefore(jwt, UsernamePasswordAuthenticationFilter::class.java)
