@@ -43,8 +43,9 @@ class ProductIndexInitializer(
                     createdAt = checkNotNull(product.createdAt),
                 )
             }
-            index.saveAll(documents)
+            index.saveAll(documents, refresh = false)
             pageNumber++
         } while (page.hasNext())
+        index.refresh()
     }
 }
