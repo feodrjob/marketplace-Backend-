@@ -49,7 +49,7 @@ class ElasticsearchProductIndexRepository(
         elasticsearchOperations.indexOps(ProductDocument::class.java).refresh()
     }
 
-    fun saveAll(documents: List<ProductDocument>) {
+    fun saveAll(documents: List<ProductDocument>, refresh: Boolean = true) {
         ensureIndexExists()
         if (documents.isEmpty()) return
         val queries = documents.map { doc ->
@@ -59,7 +59,16 @@ class ElasticsearchProductIndexRepository(
                 .build()
         }
         elasticsearchOperations.bulkIndex(queries, indexCoordinates)
-        elasticsearchOperations.indexOps(ProductDocument::class.java).refresh()
+        if (refresh) {
+            elasticsearchOperations.indexOps(ProductDocument::class.java).refresh()
+        }
+    }
+
+    fun refresh() {
+        val indexOps = elasticsearchOperations.indexOps(ProductDocument::class.java)
+        if (indexOps.exists()) {
+            indexOps.refresh()
+        }
     }
 
     fun deleteById(productId: UUID) {
