@@ -4,6 +4,7 @@ import catalog.domain.repository.CategoryRepository
 import catalog.domain.repository.ProductRepository
 import catalog.domain.repository.ProductSearchRepository
 import catalog.domain.repository.SellerShopLookup
+import catalog.domain.service.InternalProductValidationService
 import catalog.domain.service.PublicCatalogService
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -13,6 +14,12 @@ import org.springframework.context.annotation.Configuration
 * */
 @Configuration
 class CatalogDomainConfig {
+    @Bean
+    fun internalProductValidationService(
+        products: ProductRepository,
+        categories: CategoryRepository,
+        sellers: SellerShopLookup,
+    ) = InternalProductValidationService(products, categories, sellers)
     @Bean
     fun productCatalogService(categories: CategoryRepository, products: ProductRepository,
         store: catalog.domain.repository.ProductCatalogStore, sellers: SellerShopLookup,
