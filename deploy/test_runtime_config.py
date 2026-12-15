@@ -1,0 +1,108 @@
+import base64
+import contextlib
+import copy
+import importlib.util
+import io
+import json
+import os
+from pathlib import Path
+import stat
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+spec = importlib.util.spec_from_file_location('runtime_config', Path(__file__).with_name('runtime_config.py'))
+runtime = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(runtime)
+
+
+def config():
+    return runtime.validate({
+        'APP_DOMAIN': 'market.example.org', 'POSTGRES_PASSWORD': 'database-password',
+        'AUTH_JWT_SECRET': 'j' * 64, 'MINIO_ROOT_PASSWORD': 'storage-password',
+        'MEDIA_CATALOG_INTERNAL_TOKEN': 'm' * 64,
+    })
+
+
+def service(env, labels=None):
+    return {'Spec': {'TaskTemplate': {'ContainerSpec': {'Env': [k + '=' + v for k, v in env.items()]}},
+                     'Labels': labels or {}}}
+
+
+class RuntimeConfigTests(unittest.TestCase):
+    def test_missing_secret_fails_without_exposing_other_values(self):
+        values = config()
+        del values['AUTH_JWT_SECRET']
+        with self.assertRaisesRegex(runtime.ConfigError, 'AUTH_JWT_SECRET') as error:
+            runtime.validate(values)
+        self.assertNotIn(values['POSTGRES_PASSWORD'], str(error.exception))
+
+    def test_rejects_urls_in_domain_and_multiline_values(self):
+        for key, value in [('APP_DOMAIN', 'https://market.example.org'), ('POSTGRES_PASSWORD', 'abc\nDEF=bad')]:
+            with self.subTest(key=key), self.assertRaises(runtime.ConfigError):
+                runtime.validate({**config(), key: value})
+
+    def test_env_preserves_image_pins_and_quotes_shell_metacharacters(self):
+        password = "' $HOME $(touch should-not-exist) `whoami` # ! " + chr(92)
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / '.env'
+            path.write_text('AUTH_IMAGE=ghcr.io/example/auth@sha256:abc\nPOSTGRES_PASSWORD=old\n')
+            runtime.write_env(path, {'POSTGRES_PASSWORD': password})
+            result = subprocess.run(['bash', '-c', 'set -a; source "$1"; python3 -c \'import os,json; print(json.dumps(os.environ["POSTGRES_PASSWORD"]))\'', 'test', str(path)], cwd=temporary, text=True, capture_output=True, check=True)
+            self.assertEqual(json.loads(result.stdout), password)
+            self.assertFalse((Path(temporary) / 'should-not-exist').exists())
+            self.assertIn('AUTH_IMAGE=ghcr.io/example/auth@sha256:abc', path.read_text())
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+
+    def test_database_rotation_is_rejected_before_writing_files(self):
+        c = config()
+        current = service({key: c[key] for key in ('POSTGRES_USER', 'POSTGRES_DB', 'POSTGRES_PASSWORD')})
+        with tempfile.TemporaryDirectory() as temporary, patch.object(runtime, 'inspect_service', return_value=current):
+            with self.assertRaisesRegex(runtime.ConfigError, 'POSTGRES_PASSWORD'):
+                runtime.stage({**c, 'POSTGRES_PASSWORD': 'different'}, Path(temporary))
+            self.assertEqual(list(Path(temporary).iterdir()), [])
+
+    def test_runtime_changes_apply_without_an_image_update(self):
+        c = config()
+        before = service({'BACKEND_URL': 'http://old:8080'}, {'traefik.http.routers.front.rule': 'Host(`old.example.org`)'})
+        after = copy.deepcopy(before)
+        calls = []
+
+        def inspect(name):
+            return after if name == 'marketplace_frontend' else None
+
+        def run(args, **kwargs):
+            calls.append(args)
+            after['Spec']['TaskTemplate']['ContainerSpec']['Env'] = ['BACKEND_URL=' + c['BACKEND_URL']]
+            after['Spec']['Labels']['traefik.http.routers.front.rule'] = 'Host(`market.example.org`)'
+            return subprocess.CompletedProcess(args, 0, '', '')
+
+        with patch.object(runtime, 'inspect_service', side_effect=inspect), patch.object(runtime.subprocess, 'run', side_effect=run), patch.object(runtime, 'healthy', return_value=True):
+            runtime.sync(c)
+        self.assertEqual(len(calls), 1)
+        self.assertIn('--env-add', calls[0])
+        self.assertIn('--label-add', calls[0])
+        self.assertNotIn('--image', calls[0])
+
+    def test_unchanged_runtime_does_not_restart_services(self):
+        c = config()
+        state = service({'BACKEND_URL': c['BACKEND_URL']})
+        with patch.object(runtime, 'inspect_service', side_effect=lambda name: state if name == 'marketplace_frontend' else None), patch.object(runtime.subprocess, 'run') as command:
+            runtime.sync(c)
+        command.assert_not_called()
+
+    def test_pack_masks_payload_and_writes_only_github_environment_file(self):
+        c = config()
+        with tempfile.TemporaryDirectory() as temporary:
+            env_file = Path(temporary) / 'github-env'
+            with patch.dict(os.environ, {**c, 'GITHUB_ENV': str(env_file)}, clear=True), contextlib.redirect_stdout(io.StringIO()) as output:
+                runtime.pack()
+            data = dict(line.split('=', 1) for line in env_file.read_text().splitlines())
+            self.assertEqual(json.loads(base64.b64decode(data['RUNTIME_CONFIG_B64'])), c)
+            self.assertIn('::add-mask::' + data['RUNTIME_CONFIG_B64'], output.getvalue())
+            self.assertNotIn(c['POSTGRES_PASSWORD'], output.getvalue())
+
+
+if __name__ == '__main__':
+    unittest.main()

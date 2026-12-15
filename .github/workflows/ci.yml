@@ -35,6 +35,11 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      - name: Validate deployment configuration handling
+        run: |
+          bash -n deploy/deploy-backend.sh
+          python3 -m unittest discover -s deploy -p 'test_runtime_config.py'
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

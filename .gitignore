@@ -41,3 +41,9 @@ out/
 
 ### Kotlin ###
 .kotlin/
+
+# Runtime credentials and local environment overrides
+**/.env
+**/.env.*
+!**/.env.example
+**/.media.env

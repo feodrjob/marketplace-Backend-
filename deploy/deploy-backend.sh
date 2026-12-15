@@ -3,26 +3,27 @@ set -euo pipefail
 : "${IMAGE_OWNER:?}" "${DEPLOY_SHA:?}" "${AUTH_FINGERPRINT:?}" "${CATALOG_FINGERPRINT:?}" "${MEDIA_FINGERPRINT:?}" "${MINIO_FINGERPRINT:?}" "${MEDIA_STACK_B64:?}"
 [[ "$IMAGE_OWNER" =~ ^[a-z0-9][a-z0-9-]*$ && "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]]
 for fp in "$AUTH_FINGERPRINT" "$CATALOG_FINGERPRINT" "$MEDIA_FINGERPRINT" "$MINIO_FINGERPRINT"; do [[ "$fp" =~ ^[0-9a-f]{64}$ ]]; done
-cd /opt/marketplace
+cd -- "${DEPLOY_PATH:-/opt/marketplace}"
 exec 9>.frontend-deploy.lock
 flock -w 300 9
 mkdir -p .backend-deploy-state
+: "${RUNTIME_CONFIG_B64:?Missing runtime configuration}" "${RUNTIME_HELPER_B64:?Missing runtime helper}"
+umask 077
+runtime_helper=$(mktemp .runtime-config.XXXXXX.py)
+stack_tmp=
+cleanup() {
+  rm -f "$runtime_helper"
+  if [[ -n "$stack_tmp" ]]; then rm -f "$stack_tmp"; fi
+}
+trap cleanup EXIT
+printf '%s' "$RUNTIME_HELPER_B64" | base64 --decode > "$runtime_helper"
+python3 "$runtime_helper" stage
 set -a
 source .env
 set +a
 : "${APP_DOMAIN:?}" "${POSTGRES_USER:?}" "${POSTGRES_PASSWORD:?}" "${POSTGRES_DB:?}" "${AUTH_JWT_SECRET:?}"
 
-# Keep storage credentials and the internal token stable across deployments.
-if [[ ! -f .media.env ]]; then
-  if docker service inspect marketplace_minio >/dev/null 2>&1 || docker service inspect marketplace_media >/dev/null 2>&1; then
-    echo "Existing media services found but .media.env is missing; restore the original credentials" >&2
-    exit 1
-  fi
-  umask 077
-  tmp=$(mktemp .media.env.XXXXXX)
-  printf 'MINIO_ROOT_USER=marketplacemedia\nMINIO_ROOT_PASSWORD=%s\nMEDIA_CATALOG_INTERNAL_TOKEN=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > "$tmp"
-  mv "$tmp" .media.env
-fi
+# GitHub Secrets supply stable storage credentials and the internal token.
 set -a
 source .media.env
 set +a
@@ -83,7 +84,6 @@ if ! "$minio_exists" || ! "$media_exists"; then
   if "$minio_exists" || "$media_exists"; then echo 'Incomplete media stack; repair it before deploying' >&2; exit 1; fi
   export MINIO_IMAGE=$minio_ref MEDIA_IMAGE=$media_ref
   stack_tmp=$(mktemp .media-stack.XXXXXX)
-  trap 'rm -f "$stack_tmp"' EXIT
   printf '%s' "$MEDIA_STACK_B64" | base64 --decode > "$stack_tmp"
   docker stack deploy --with-registry-auth --resolve-image never -c "$stack_tmp" marketplace
   wait_healthy marketplace_minio
@@ -113,9 +113,5 @@ for service in "${changed[@]}"; do
   record_release "$service" "$ref"
 done
 
-# Catalog needs the same token for authenticated internal media requests.
-# The update is needed only at initial provisioning or if its configuration drifted.
-if ! docker service inspect marketplace_catalog --format '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' | grep -Fxq "MEDIA_CATALOG_INTERNAL_TOKEN=$MEDIA_CATALOG_INTERNAL_TOKEN"; then
-  docker service update --no-resolve-image --env-add "MEDIA_CATALOG_INTERNAL_TOKEN=$MEDIA_CATALOG_INTERNAL_TOKEN" --env-add 'CATALOG_MEDIA_BASE_URL=http://media:8082' --detach=false marketplace_catalog
-  wait_healthy marketplace_catalog
-fi
+# Apply configuration independently of image/source fingerprints.
+python3 "$runtime_helper" sync

@@ -19,9 +19,9 @@ services:
   postgres:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
@@ -36,7 +36,7 @@ services:
       rollback_config:
         order: stop-first
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:?Set POSTGRES_USER}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -45,10 +45,10 @@ services:
   auth:
     image: ${AUTH_IMAGE}
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
-      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?Set POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?Set AUTH_JWT_SECRET}
       SERVER_FORWARD_HEADERS_STRATEGY: framework
     networks:
       - traefik-public
@@ -66,7 +66,7 @@ services:
       labels:
         - "traefik.enable=true"
         - "traefik.docker.network=traefik-public"
-        - "traefik.http.routers.marketplace-auth.rule=Host(`${APP_DOMAIN}`) && (PathPrefix(`/api/v1/auth`) || PathPrefix(`/api/v1/users`))"
+        - "traefik.http.routers.marketplace-auth.rule=Host(`${APP_DOMAIN:?Set APP_DOMAIN}`) && (PathPrefix(`/api/v1/auth`) || PathPrefix(`/api/v1/users`))"
         - "traefik.http.routers.marketplace-auth.entrypoints=websecure"
         - "traefik.http.routers.marketplace-auth.tls.certresolver=letsencrypt"
         - "traefik.http.routers.marketplace-auth.priority=100"
@@ -81,10 +81,10 @@ services:
   catalog:
     image: ${CATALOG_IMAGE}
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}?currentSchema=catalog,public
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
-      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB}?currentSchema=catalog,public
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?Set POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?Set AUTH_JWT_SECRET}
       CATALOG_AUTH_BASE_URL: http://auth:8081
       CATALOG_MEDIA_BASE_URL: ${CATALOG_MEDIA_BASE_URL:-http://media:8082}
       MEDIA_CATALOG_INTERNAL_TOKEN: ${MEDIA_CATALOG_INTERNAL_TOKEN:-}
@@ -108,7 +108,7 @@ services:
       labels:
         - "traefik.enable=true"
         - "traefik.docker.network=traefik-public"
-        - "traefik.http.routers.marketplace-catalog.rule=Host(`${APP_DOMAIN}`) && (PathPrefix(`/api/v1/products`) || PathPrefix(`/api/v1/categories`) || PathPrefix(`/api/v1/catalog`) || PathPrefix(`/api/v1/seller/products`) || PathPrefix(`/api/v1/admin/products`) || PathPrefix(`/api/v1/admin/sellers`))"
+        - "traefik.http.routers.marketplace-catalog.rule=Host(`${APP_DOMAIN:?Set APP_DOMAIN}`) && (PathPrefix(`/api/v1/products`) || PathPrefix(`/api/v1/categories`) || PathPrefix(`/api/v1/catalog`) || PathPrefix(`/api/v1/seller/products`) || PathPrefix(`/api/v1/admin/products`) || PathPrefix(`/api/v1/admin/sellers`))"
         - "traefik.http.routers.marketplace-catalog.entrypoints=websecure"
         - "traefik.http.routers.marketplace-catalog.tls.certresolver=letsencrypt"
         - "traefik.http.routers.marketplace-catalog.priority=100"
@@ -123,7 +123,7 @@ services:
   frontend:
     image: ${FRONTEND_IMAGE}
     environment:
-      BACKEND_URL: http://auth:8081
+      BACKEND_URL: ${BACKEND_URL:-http://auth:8081}
     networks:
       - traefik-public
       - app-net
@@ -139,7 +139,7 @@ services:
       labels:
         - "traefik.enable=true"
         - "traefik.docker.network=traefik-public"
-        - "traefik.http.routers.marketplace-frontend.rule=Host(`${APP_DOMAIN}`)"
+        - "traefik.http.routers.marketplace-frontend.rule=Host(`${APP_DOMAIN:?Set APP_DOMAIN}`)"
         - "traefik.http.routers.marketplace-frontend.entrypoints=websecure"
         - "traefik.http.routers.marketplace-frontend.tls.certresolver=letsencrypt"
         - "traefik.http.routers.marketplace-frontend.priority=1"

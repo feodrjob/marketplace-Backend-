@@ -1,3 +1,6 @@
+> Параметры GitHub и разделение build/runtime описаны в [deploy/environment.md](../deploy/environment.md).
+> Ниже — ручная первоначальная подготовка; действующий Deploy получает runtime-секреты из GitHub.
+
 # Swarm-деплой по примеру ментора
 
 Два стека на одной VPS:

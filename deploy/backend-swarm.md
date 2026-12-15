@@ -11,10 +11,11 @@ changed. Subsequent runs update only services whose inputs or deployed image cha
 For initial media provisioning, deploy applies `infra/media-stack.yml` without
 `--prune` to the existing `marketplace` stack. It creates only the two services,
 using existing overlay networks and a persistent `marketplace_media_data` volume.
-It generates `/opt/marketplace/.media.env` (mode 0600) once for MinIO credentials
-and the shared media/catalog token. Back up this file together with the media data
-volume: replacing credentials or the token independently breaks the services. The
-catalog receives its internal token during provisioning and is restarted once.
+Runtime settings come from GitHub production Secrets/Variables, documented in
+[environment.md](environment.md). Deploy writes `.env` and `.media.env` with mode
+0600 and preserves image pins. It applies runtime environment and Traefik host
+rule changes independently of source fingerprints. Database credential changes
+are rejected until an explicit database rotation has been performed.
 
 Media is routed at `/api/v1/media` on `APP_DOMAIN`. S3 is exposed at
 `s3.${APP_DOMAIN}` via Traefik with a separate Let's Encrypt certificate; DNS must
@@ -26,6 +27,5 @@ service updates attempt to restore the previous image. A failed first media setu
 may leave one or both new services in place and requires operator inspection.
 
 The VM must have enough memory and disk for the new JVM and MinIO. This workflow
-changes images of existing services and bootstraps media; other stack configuration
-changes require a separate reviewed infrastructure deployment. It does not apply
+changes images of existing services and bootstraps media; other service-definition, network and storage changes require a separate infrastructure deployment. It does not apply
 other service definitions or remove existing services.

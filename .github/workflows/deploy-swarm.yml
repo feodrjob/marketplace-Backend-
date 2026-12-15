@@ -17,10 +17,39 @@ jobs:
     timeout-minutes: 35
     environment: production
     steps:
+      - name: Validate deployment settings
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_HOST_FINGERPRINT: ${{ vars.DEPLOY_HOST_FINGERPRINT }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/marketplace' }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_HOST_FINGERPRINT DEPLOY_SSH_KEY; do
+            [[ -n "${!name}" ]] || { echo "Missing $name in GitHub production settings" >&2; exit 1; }
+          done
+          [[ "$DEPLOY_PORT" =~ ^[0-9]{1,5}$ ]] && ((10#$DEPLOY_PORT >= 1 && 10#$DEPLOY_PORT <= 65535)) || { echo 'Invalid DEPLOY_PORT' >&2; exit 1; }
+          [[ "$DEPLOY_PATH" =~ ^/[A-Za-z0-9_./-]+$ && "$DEPLOY_PATH" != / ]] || { echo 'Invalid DEPLOY_PATH' >&2; exit 1; }
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
+
+      - name: Prepare runtime configuration
+        env:
+          APP_DOMAIN: ${{ vars.APP_DOMAIN }}
+          POSTGRES_USER: ${{ vars.POSTGRES_USER || 'marketplace' }}
+          POSTGRES_DB: ${{ vars.POSTGRES_DB || 'marketplace' }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          AUTH_JWT_SECRET: ${{ secrets.AUTH_JWT_SECRET }}
+          MINIO_ROOT_USER: ${{ vars.MINIO_ROOT_USER || 'marketplacemedia' }}
+          MINIO_ROOT_PASSWORD: ${{ secrets.MINIO_ROOT_PASSWORD }}
+          MEDIA_CATALOG_INTERNAL_TOKEN: ${{ secrets.MEDIA_CATALOG_INTERNAL_TOKEN }}
+          BACKEND_URL: ${{ vars.BACKEND_URL || 'http://auth:8081' }}
+        run: python3 deploy/runtime_config.py pack
 
       - name: Prepare release and source fingerprints
         env:
@@ -43,6 +72,9 @@ jobs:
       - name: Pull and deploy changed services
         uses: appleboy/ssh-action@v1
         env:
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/marketplace' }}
+          RUNTIME_CONFIG_B64: ${{ env.RUNTIME_CONFIG_B64 }}
+          RUNTIME_HELPER_B64: ${{ env.RUNTIME_HELPER_B64 }}
           IMAGE_OWNER: ${{ env.IMAGE_OWNER }}
           DEPLOY_SHA: ${{ env.DEPLOY_SHA }}
           AUTH_FINGERPRINT: ${{ env.AUTH_FINGERPRINT }}
@@ -53,8 +85,10 @@ jobs:
         with:
           host: ${{ vars.DEPLOY_HOST }}
           fingerprint: ${{ vars.DEPLOY_HOST_FINGERPRINT }}
-          username: krefature
+          username: ${{ vars.DEPLOY_USER }}
+          port: ${{ vars.DEPLOY_PORT || '22' }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
-          envs: IMAGE_OWNER,DEPLOY_SHA,AUTH_FINGERPRINT,CATALOG_FINGERPRINT,MEDIA_FINGERPRINT,MINIO_FINGERPRINT,MEDIA_STACK_B64
+          passphrase: ${{ secrets.DEPLOY_SSH_PASSPHRASE }}
+          envs: DEPLOY_PATH,RUNTIME_CONFIG_B64,RUNTIME_HELPER_B64,IMAGE_OWNER,DEPLOY_SHA,AUTH_FINGERPRINT,CATALOG_FINGERPRINT,MEDIA_FINGERPRINT,MINIO_FINGERPRINT,MEDIA_STACK_B64
           command_timeout: 32m
           script_path: deploy/deploy-backend.sh
