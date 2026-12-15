@@ -85,6 +85,137 @@ class ElasticsearchProductSearchRepositoryTest : ElasticsearchUnitTestConfigurat
         assertEquals(3, paged.total)
     }
 
+    @Test
+    @DisplayName("US-2.2 ES: index_prefixes + match_bool_prefix (MAR-88, приоритет префикса над опечаткой, без середины слова)")
+    fun searchesWithIndexPrefixesAndRanking() {
+        val catalogItems = listOf(
+            "Блок для записей" to "белая бумага 500 листов",
+            "Блокнот в точку A5 + металлическая ручка" to "плотная кремовая бумага 120 г/м2",
+            "Керамическая кружка с пробковым дном" to "уютная кружка 350 мл для кофе и чая",
+            "Термокружка вакуумная 450 мл" to "нержавеющая сталь, держит тепло до 8 часов",
+            "Зимняя куртка-анорак" to "утеплённая верхняя одежда",
+            "Игровая консоль NextGen 1 ТБ" to "комплект с одним геймпадом",
+            "Консольные диски PlayStation 5" to "подборка популярных игр на физических носителях",
+            "Чайник электрический 1.7 л" to "подсветка и защита от включения без воды",
+            "Новая книга" to "учебник по алгоритмам",
+            "Телевизор 4K 55 дюймов" to "матрица QLED и Smart TV",
+            "Холодильник двухкамерный" to "система No Frost",
+            "Клавиатура механическая" to "тихие линейные свитчи",
+            "Игровой монитор 27 дюймов" to "частота обновления 165 Гц",
+            "Мониторный кронштейн настольный" to "газлифт для экранов до 32 дюймов",
+            "Аккумуляторная отвертка" to "набор бит в кейсе",
+            "Рюкзак городской для ноутбука" to "водоотталкивающая ткань",
+            "Чемодан ручная кладь" to "корпус из поликарбоната",
+            "Пылесос вертикальный беспроводной" to "контейнер для пыли 0.6 л",
+            "Кроссовки беговые" to "амортизирующая подошва",
+            "Беспроводные наушники T-Sound Pro" to "активное шумоподавление и Bluetooth 5.3",
+            "Беспроводная зарядная станция 3-в-1" to "для смартфона, часов и наушников",
+            "Кофемолка жерновая" to "18 степеней помола",
+            "Фотоаппарат беззеркальный" to "китовый объектив 16-50 мм",
+            "Автомобильный держатель для телефона" to "магнитное крепление на решётку",
+            "Смартфон 256 ГБ" to "OLED-экран 120 Гц",
+            "Мягкая игрушка Кот" to "плюшевый подарок",
+            "Трикотажный свитер" to "шерсть мериноса",
+            "Потолочный светильник" to "матовый рассеиватель",
+            "USB-C хаб 7-в-1 с HDMI 4K" to "сквозная зарядка PD 100 Вт",
+            "ТВ приставка 4K" to "поддержка Wi-Fi 6",
+            "Яблоко сушёное 500 г" to "натуральные чипсы без сахара",
+            "Молоко кокосовое 400 мл" to "без добавленного сахара",
+            "Большая книга" to "энциклопедия диких животных",
+        )
+
+        val idByTitle = catalogItems.mapIndexed { index, (title, _) ->
+            title to UUID.nameUUIDFromBytes("prefix-item-$index".toByteArray())
+        }.toMap()
+        val docs = catalogItems.map { (title, desc) ->
+            doc(idByTitle.getValue(title).toString(), title, desc, 650L, booksId, "books", true, sellerA)
+        }
+        val titleById = idByTitle.entries.associate { (t, id) -> id to t }
+        indexRepository.saveAll(docs)
+
+        fun assertSearch(
+            queryText: String,
+            expectedPresent: List<String> = emptyList(),
+            expectedOrdered: List<String> = emptyList(),
+            expectedAbsent: List<String> = emptyList(),
+            expectEmpty: Boolean = false,
+        ) {
+            val res = searchRepository.search(ProductListingQuery.parse(text = queryText, size = "100"))
+            val foundTitles = res.productIds.map { titleById.getValue(it) }
+            if (expectEmpty) {
+                assertTrue(foundTitles.isEmpty(), "Query '$queryText': expected empty, got $foundTitles")
+                return
+            }
+            for (title in expectedPresent) {
+                assertTrue(title in foundTitles, "Query '$queryText': expected '$title' in $foundTitles")
+            }
+            for (title in expectedAbsent) {
+                assertTrue(title !in foundTitles, "Query '$queryText': did NOT expect '$title' in $foundTitles")
+            }
+            if (expectedOrdered.size >= 2) {
+                val indices = expectedOrdered.map { title ->
+                    val idx = foundTitles.indexOf(title)
+                    assertTrue(idx >= 0, "Query '$queryText': expected '$title' in $foundTitles")
+                    idx
+                }
+                for (i in 0 until indices.size - 1) {
+                    assertTrue(
+                        indices[i] < indices[i + 1],
+                        "Query '$queryText': expected '${expectedOrdered[i]}' before '${expectedOrdered[i + 1]}', got $foundTitles",
+                    )
+                }
+            }
+        }
+
+        // MAR-88 и ключевые кейсы: точное > префикс (Блокнот) > опечатка (Яблоко)
+        assertSearch(
+            "блок",
+            expectedOrdered = listOf("Блок для записей", "Блокнот в точку A5 + металлическая ручка", "Яблоко сушёное 500 г"),
+            expectedAbsent = listOf("Молоко кокосовое 400 мл", "Керамическая кружка с пробковым дном"),
+        )
+        assertSearch("блокнот", expectedPresent = listOf("Блокнот в точку A5 + металлическая ручка"))
+        assertSearch("консоль", expectedOrdered = listOf("Игровая консоль NextGen 1 ТБ", "Консольные диски PlayStation 5"))
+        assertSearch("консоли", expectedPresent = listOf("Игровая консоль NextGen 1 ТБ", "Консольные диски PlayStation 5"))
+        assertSearch("куртка", expectedPresent = listOf("Зимняя куртка-анорак"))
+        assertSearch(
+            "кружка",
+            expectedPresent = listOf("Керамическая кружка с пробковым дном"),
+            expectedAbsent = listOf("Термокружка вакуумная 450 мл"),
+        )
+        assertSearch("термокружка", expectedPresent = listOf("Термокружка вакуумная 450 мл"))
+
+        // Префиксы длиной от 3 символов
+        assertSearch("чай", expectedPresent = listOf("Чайник электрический 1.7 л"))
+        assertSearch("теле", expectedPresent = listOf("Телевизор 4K 55 дюймов"))
+        assertSearch("холод", expectedPresent = listOf("Холодильник двухкамерный"))
+        assertSearch("клави", expectedPresent = listOf("Клавиатура механическая"))
+        assertSearch("монитор", expectedOrdered = listOf("Игровой монитор 27 дюймов", "Мониторный кронштейн настольный"))
+        assertSearch("аккум", expectedPresent = listOf("Аккумуляторная отвертка"))
+        assertSearch("рюкз", expectedPresent = listOf("Рюкзак городской для ноутбука"))
+        assertSearch("чемод", expectedPresent = listOf("Чемодан ручная кладь"))
+        assertSearch("пылес", expectedPresent = listOf("Пылесос вертикальный беспроводной"))
+        assertSearch("кросс", expectedPresent = listOf("Кроссовки беговые"))
+        assertSearch("беспровод", expectedPresent = listOf("Беспроводные наушники T-Sound Pro", "Беспроводная зарядная станция 3-в-1", "Пылесос вертикальный беспроводной"))
+        assertSearch("фото", expectedPresent = listOf("Фотоаппарат беззеркальный"))
+        assertSearch("авто", expectedPresent = listOf("Автомобильный держатель для телефона"))
+        assertSearch("кофе", expectedOrdered = listOf("Кофемолка жерновая", "Керамическая кружка с пробковым дном"))
+
+        // Опечатки
+        assertSearch("кнгиа", expectedPresent = listOf("Новая книга", "Большая книга"))
+        assertSearch("наушнкии", expectedPresent = listOf("Беспроводные наушники T-Sound Pro"))
+        assertSearch("клаватура", expectedPresent = listOf("Клавиатура механическая"))
+        assertSearch("тилевизор", expectedPresent = listOf("Телевизор 4K 55 дюймов"))
+        assertSearch("смартфн", expectedPresent = listOf("Смартфон 256 ГБ"))
+
+        // Короткие слова, многословные запросы, стоп-слова и негатив
+        assertSearch("кот", expectedPresent = listOf("Мягкая игрушка Кот"), expectedAbsent = listOf("Трикотажный свитер"))
+        assertSearch("тв", expectedPresent = listOf("ТВ приставка 4K"), expectedAbsent = listOf("Потолочный светильник"))
+        assertSearch("usb", expectedPresent = listOf("USB-C хаб 7-в-1 с HDMI 4K"))
+        assertSearch("термокружка сталь", expectedPresent = listOf("Термокружка вакуумная 450 мл"))
+        assertSearch("книги о животных", expectedPresent = listOf("Большая книга"))
+        assertSearch("абракадабра", expectEmpty = true)
+    }
+
     private fun doc(
         id: String,
         title: String,

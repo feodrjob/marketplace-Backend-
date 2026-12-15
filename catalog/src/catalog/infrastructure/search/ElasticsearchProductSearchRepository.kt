@@ -7,7 +7,6 @@ import catalog.domain.repository.ProductSearchRepository
 import co.elastic.clients.elasticsearch._types.FieldValue
 import co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery
 import co.elastic.clients.elasticsearch._types.query_dsl.Query
-import co.elastic.clients.elasticsearch._types.query_dsl.TextQueryType
 import co.elastic.clients.elasticsearch._types.query_dsl.ZeroTermsQuery
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
@@ -54,25 +53,13 @@ class ElasticsearchProductSearchRepository(
         bool.filter(termQuery("status", ProductStatus.ACTIVE.name))
         bool.filter(Query.of { q -> q.term { t -> t.field("categoryActive").value(true) } })
 
-        // Полнотекстовый поиск: каждое слово обязательно, title весит больше description, опечатки через fuzziness
+        // Полнотекстовый поиск: каждое слово обязательно; приоритет: точное title > префикс title > опечатки title > description
         val text = query.text
         if (!text.isNullOrBlank()) {
             val words = text.trim().split(WHITESPACE_REGEX).filter { it.isNotBlank() }
+            val allowZeroTerms = words.size > 1
             for (word in words) {
-                bool.must(
-                    Query.of { q ->
-                        q.multiMatch { m ->
-                            m.query(word)
-                                .fields("title^3", "description")
-                                .type(TextQueryType.BestFields)
-                                .fuzziness("AUTO")
-                            if (words.size > 1) {
-                                m.zeroTermsQuery(ZeroTermsQuery.All)
-                            }
-                            m
-                        }
-                    },
-                )
+                bool.must(buildWordQuery(word, allowZeroTerms))
             }
         }
 
@@ -137,6 +124,54 @@ class ElasticsearchProductSearchRepository(
         return Sort.by(primary, Sort.Order.asc("productId"))
     }
 
+    private fun buildWordQuery(word: String, allowZeroTerms: Boolean): Query {
+        val branches = mutableListOf(
+            matchQuery(field = "title", word = word, boost = TITLE_EXACT_BOOST, allowZeroTerms = allowZeroTerms),
+            matchQuery(field = "title", word = word, boost = TITLE_FUZZY_BOOST, fuzziness = "AUTO"),
+            matchQuery(field = "description", word = word, boost = DESCRIPTION_EXACT_BOOST),
+            matchQuery(field = "description", word = word, boost = DESCRIPTION_FUZZY_BOOST, fuzziness = "AUTO"),
+        )
+        if (word.count { it.isLetterOrDigit() } >= MIN_PREFIX_WORD_LENGTH) {
+            branches.add(prefixQuery(word))
+        }
+        return Query.of { q ->
+            q.disMax { d ->
+                d.queries(branches).tieBreaker(0.0)
+            }
+        }
+    }
+
+    private fun matchQuery(
+        field: String,
+        word: String,
+        boost: Float,
+        fuzziness: String? = null,
+        allowZeroTerms: Boolean = false,
+    ): Query = Query.of { q ->
+        q.match { m ->
+            m.field(field)
+                .query(word)
+                .boost(boost)
+            if (fuzziness != null) {
+                m.fuzziness(fuzziness)
+            }
+            if (allowZeroTerms) {
+                m.zeroTermsQuery(ZeroTermsQuery.All)
+            }
+            m
+        }
+    }
+
+    private fun prefixQuery(word: String): Query = Query.of { q ->
+        q.constantScore { cs ->
+            cs.filter { f ->
+                f.matchBoolPrefix { m ->
+                    m.field("title").query(word)
+                }
+            }.boost(TITLE_PREFIX_BOOST)
+        }
+    }
+
     private fun termQuery(field: String, value: String): Query =
         Query.of { q -> q.term { t -> t.field(field).value(value) } }
 
@@ -149,6 +184,12 @@ class ElasticsearchProductSearchRepository(
 
     private companion object {
         const val MAX_UNPAGED_SIZE = 10_000
+        const val MIN_PREFIX_WORD_LENGTH = 3
+        const val TITLE_EXACT_BOOST = 30.0f
+        const val TITLE_PREFIX_BOOST = 10.0f
+        const val TITLE_FUZZY_BOOST = 3.0f
+        const val DESCRIPTION_EXACT_BOOST = 0.5f
+        const val DESCRIPTION_FUZZY_BOOST = 0.2f
         val WHITESPACE_REGEX = Regex("\\s+")
     }
 }
