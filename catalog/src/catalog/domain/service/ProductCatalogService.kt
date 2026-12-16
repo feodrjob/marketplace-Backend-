@@ -99,7 +99,11 @@ class ProductCatalogService(
         if (current.status == ProductStatus.ARCHIVED) {
             throw ProductArchivedException(ProductArchivedException.EDIT)
         }
-        val targetStatus = if (draft.stock == 0) ProductStatus.HIDDEN else current.status
+        val targetStatus = when {
+            draft.stock == 0 -> ProductStatus.HIDDEN
+            current.stock == 0 && draft.stock > 0 && current.status == ProductStatus.HIDDEN -> ProductStatus.ACTIVE
+            else -> current.status
+        }
         val product = checked(
             productId,
             current.sellerId,
@@ -133,7 +137,7 @@ class ProductCatalogService(
             return current
         }
         if (status == ProductStatus.ACTIVE && current.stock <= 0) {
-            throw ProductStockConflictException("Cannot publish product with zero stock")
+            throw ProductStockConflictException("Нельзя опубликовать товар с нулевым остатком")
         }
         val updated = copy(current, status = status, updatedAt = clock.instant())
         storedProducts.save(updated)

@@ -14,6 +14,6 @@ package catalog.exception
  */
 class ProductNotFoundException : CatalogException(MESSAGE) {
     companion object {
-        const val MESSAGE = "Product is not available"
+        const val MESSAGE = "Товар не найден или недоступен"
     }
 }

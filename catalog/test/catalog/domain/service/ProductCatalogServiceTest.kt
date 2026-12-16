@@ -268,9 +268,18 @@ class ProductCatalogServiceTest {
         val zeroCreated = catalog.create(seller, draft("Арбузы 0", null, 100, booksId, emptyList(), stock = 0), null)
         assertEquals(ProductStatus.HIDDEN, zeroCreated.status)
         assertEquals(0, zeroCreated.stock)
-        assertThrows(ProductStockConflictException::class.java) {
+        val publishRejected = assertThrows(ProductStockConflictException::class.java) {
             catalog.changeStatus(seller, zeroCreated.id, ProductStatus.ACTIVE)
         }
+        assertEquals("Нельзя опубликовать товар с нулевым остатком", publishRejected.message)
+
+        val editedActive = catalog.update(seller, zeroCreated.id, draft("Арбузы 5", null, 100, booksId, emptyList(), stock = 5))
+        assertEquals(5, editedActive.stock)
+        assertEquals(ProductStatus.ACTIVE, editedActive.status)
+
+        val editedHidden = catalog.update(seller, zeroCreated.id, draft("Арбузы 0", null, 100, booksId, emptyList(), stock = 0))
+        assertEquals(0, editedHidden.stock)
+        assertEquals(ProductStatus.HIDDEN, editedHidden.status)
 
         val replenished = catalog.changeStock(seller, zeroCreated.id, exactStock = 100, delta = null)
         assertEquals(100, replenished.stock)

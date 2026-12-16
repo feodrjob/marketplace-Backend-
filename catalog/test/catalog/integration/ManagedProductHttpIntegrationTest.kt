@@ -181,7 +181,17 @@ class ManagedProductHttpIntegrationTest {
         val id = created["id"].asText()
         assertEquals("HIDDEN", created["status"].asText())
         assertEquals(0, created["stock"].asInt())
-        assertEquals(409, call("PATCH", "/seller/products/$id/status", """{"status":"ACTIVE"}""", token()).statusCode())
+        val zeroStatusResp = call("PATCH", "/seller/products/$id/status", """{"status":"ACTIVE"}""", token())
+        assertEquals(409, zeroStatusResp.statusCode())
+        assertEquals("Нельзя опубликовать товар с нулевым остатком", json.readTree(zeroStatusResp.body())["detail"].asText())
+
+        val editedToActive = json.readTree(call("PUT", "/seller/products/$id", draft("Арбуз 2", stock = 2), token()).body())
+        assertEquals(2, editedToActive["stock"].asInt())
+        assertEquals("ACTIVE", editedToActive["status"].asText())
+
+        val editedToZero = json.readTree(call("PUT", "/seller/products/$id", draft("Арбуз 0", stock = 0), token()).body())
+        assertEquals(0, editedToZero["stock"].asInt())
+        assertEquals("HIDDEN", editedToZero["status"].asText())
 
         val stocked = json.readTree(call("PATCH", "/seller/products/$id/stock", """{"stock":100}""", token()).body())
         assertEquals(100, stocked["stock"].asInt())
