@@ -24,6 +24,7 @@ public final class JwtTokenService implements TokenService {
     static final String CLAIM_ROLE = "role";
     static final String CLAIM_EMAIL = "email";
     static final String CLAIM_USE = "token_use";
+    private static final String CLAIM_SESSION_ID = "sid";
 
     private final TokenSettings settings;
     private final Clock clock;
@@ -45,10 +46,16 @@ public final class JwtTokenService implements TokenService {
 
     @Override
     public TokenPair issue(UserModel user) {
+        return issue(user, idGenerator.nextId());
+    }
+
+    @Override
+    public TokenPair issue(UserModel user, UUID sessionId) {
         Objects.requireNonNull(user, "user");
+        Objects.requireNonNull(sessionId, "sessionId");
         Instant now = clock.instant();
-        String access = compact(user, TokenUse.ACCESS, now, settings.getAccessTtl());
-        String refresh = compact(user, TokenUse.REFRESH, now, settings.getRefreshTtl());
+        String access = compact(user, sessionId, TokenUse.ACCESS, now, settings.getAccessTtl());
+        String refresh = compact(user, sessionId, TokenUse.REFRESH, now, settings.getRefreshTtl());
         return new TokenPair(access, refresh);
     }
 
@@ -67,6 +74,7 @@ public final class JwtTokenService implements TokenService {
             String subject = claims.getSubject();
             String email = claims.get(CLAIM_EMAIL, String.class);
             String role = claims.get(CLAIM_ROLE, String.class);
+            String sessionId = claims.get(CLAIM_SESSION_ID, String.class);
             if (subject == null || email == null || role == null || claims.getExpiration() == null) {
                 throw new InvalidTokenException("Session is invalid or expired");
             }
@@ -75,7 +83,8 @@ public final class JwtTokenService implements TokenService {
                     email,
                     Role.fromAuthority(role),
                     actualUse,
-                    claims.getExpiration().toInstant()
+                    claims.getExpiration().toInstant(),
+                    sessionId == null ? null : UUID.fromString(sessionId)
             );
         } catch (InvalidTokenException exception) {
             throw exception;
@@ -84,7 +93,7 @@ public final class JwtTokenService implements TokenService {
         }
     }
 
-    private String compact(UserModel user, TokenUse use, Instant issuedAt, java.time.Duration ttl) {
+    private String compact(UserModel user, UUID sessionId, TokenUse use, Instant issuedAt, java.time.Duration ttl) {
         return Jwts.builder()
                 .id(idGenerator.nextId().toString())
                 .subject(user.getId().toString())
@@ -92,6 +101,7 @@ public final class JwtTokenService implements TokenService {
                 .claim(CLAIM_ROLE, user.getRole().authority())
                 .claim(CLAIM_EMAIL, user.getEmail())
                 .claim(CLAIM_USE, use.name())
+                .claim(CLAIM_SESSION_ID, sessionId.toString())
                 .issuedAt(Date.from(issuedAt))
                 .expiration(Date.from(issuedAt.plus(ttl)))
                 .signWith(key)

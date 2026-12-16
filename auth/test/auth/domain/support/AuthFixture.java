@@ -2,6 +2,7 @@ package auth.domain.support;
 
 import auth.domain.mapper.UserProfileMapper;
 import auth.domain.model.TokenSettings;
+import auth.domain.repository.RevokedSessionRepository;
 import auth.domain.service.AuthenticationService;
 import auth.domain.service.EmailPolicy;
 import auth.domain.service.IdGenerator;
@@ -14,6 +15,9 @@ import auth.domain.service.UuidIdGenerator;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 
 // Собирает доменные сервисы на памяти и фиксированных часах
 public final class AuthFixture {
@@ -42,7 +46,20 @@ public final class AuthFixture {
                 new EmailPolicy(),
                 new PasswordPolicy(),
                 new InnPolicy(),
-                profiles
+                profiles,
+                new RevokedSessionRepository() {
+                    private final Set<UUID> revoked = new HashSet<>();
+
+                    @Override
+                    public boolean isRevoked(UUID sessionId) {
+                        return revoked.contains(sessionId);
+                    }
+
+                    @Override
+                    public void revoke(UUID sessionId) {
+                        revoked.add(sessionId);
+                    }
+                }
         );
         this.userService = new UserService(users, tokens, clock, profiles);
     }

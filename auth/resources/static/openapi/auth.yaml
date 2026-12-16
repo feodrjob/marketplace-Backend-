@@ -15,9 +15,11 @@ info:
     ROLE_BUYER, ROLE_SELLER или ROLE_ADMIN, а sub — UUID аккаунта.
 
     Refresh JWT хранится в HttpOnly-cookie refreshToken и действует 30 дней.
-    Сервер проверяет подпись, срок и назначение токена и загружает аккаунт.
-    Refresh-сессии в БД отсутствуют. Выдача нового refresh JWT и очистка
-    cookie при выходе не отзывают уже выпущенные токены.
+    Сервер проверяет подпись, срок, назначение токена и наличие аккаунта.
+    Обе части пары содержат общий идентификатор сессии sid, который сохраняется
+    при обновлении токенов. После выхода PostgreSQL хранит идентификатор
+    завершённой сессии, и все её refresh JWT получают 401 при обновлении.
+    Уже выданные access JWT действуют до истечения срока.
 servers:
   - url: /
     description: API на текущем origin. Порт Auth Service по умолчанию 8081.
@@ -181,6 +183,8 @@ paths:
         Браузер передаёт Cookie: refreshToken=<refresh JWT>. Тело запроса
         отсутствует либо содержит пустой JSON-объект, который отправляет Axios.
         Действующий access JWT для обновления сессии не требуется.
+        Для refresh JWT, выпущенных до введения идентификатора сессии,
+        требуется повторный вход.
       security:
         - refreshCookie: []
       responses:
@@ -196,7 +200,7 @@ paths:
               example:
                 accessToken: example.header.signature
         '401':
-          description: Cookie отсутствует, токен недействителен, истёк или аккаунт не найден.
+          description: Cookie отсутствует, токен недействителен, истёк, сессия завершена или аккаунт не найден.
           content:
             application/problem+json:
               schema:
@@ -215,13 +219,14 @@ paths:
       operationId: logout
       summary: Выйти из сессии
       description: |
-        Проверяет access JWT и отправляет заголовок для очистки refresh-cookie.
+        Проверяет access JWT, завершает его сессию для обновления токенов
+        и отправляет заголовок для очистки refresh-cookie.
         Тело запроса и наличие refresh-cookie не требуются.
       security:
         - bearerAuth: []
       responses:
         '204':
-          description: Браузеру отправлена команда удалить refresh-cookie. Тело ответа отсутствует.
+          description: Сессия завершена, браузеру отправлена команда удалить refresh-cookie. Тело ответа отсутствует.
           headers:
             Set-Cookie:
               $ref: '#/components/headers/ClearRefreshCookie'

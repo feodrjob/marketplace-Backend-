@@ -362,6 +362,38 @@ class Epic1AuthIntegrationTest extends DatabaseUnitTestConfiguration {
                     .andExpect(status().isNoContent())
                     .andExpect(header().string(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.containsString("Max-Age=0")));
         }
+
+        @Test
+        @DisplayName("Выход отзывает все refresh-токены текущей сессии, сохраняя другой вход")
+        void logoutRevokesRefreshedSessionWithoutRevokingAnotherLogin() throws Exception {
+            Session original = registerBuyer(email(), PASSWORD, null, null);
+            MvcResult renewed = api.perform(post("/api/v1/auth/refresh")
+                            .cookie(new Cookie(CookieHelper.REFRESH_TOKEN_COOKIE_NAME, original.refreshToken)))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            MvcResult otherLogin = api.perform(post("/api/v1/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body(Map.of("email", original.email, "password", PASSWORD))))
+                    .andExpect(status().isOk())
+                    .andReturn();
+
+            api.perform(post("/api/v1/auth/logout")
+                            .header(HttpHeaders.AUTHORIZATION, bearer(accessToken(renewed))))
+                    .andExpect(status().isNoContent());
+
+            for (String revokedToken : new String[]{original.refreshToken, refreshToken(renewed)}) {
+                api.perform(post("/api/v1/auth/refresh")
+                                .cookie(new Cookie(CookieHelper.REFRESH_TOKEN_COOKIE_NAME, revokedToken)))
+                        .andExpect(status().isUnauthorized())
+                        .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
+                        .andExpect(jsonPath("$.accessToken").doesNotExist());
+            }
+
+            api.perform(post("/api/v1/auth/refresh")
+                            .cookie(new Cookie(CookieHelper.REFRESH_TOKEN_COOKIE_NAME, refreshToken(otherLogin))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.accessToken").isNotEmpty());
+        }
     }
 
     private Session registerBuyer(String accountEmail, String password, String fullName, String phone) throws Exception {
