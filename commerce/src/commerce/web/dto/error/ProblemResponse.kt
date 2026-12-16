@@ -8,11 +8,11 @@ import java.time.Instant
     requiredProperties = ["type", "title", "status", "detail", "instance", "timestamp"],
 )
 data class ProblemResponse(
-    val type: String,
+    @field:Schema(format = "uri-reference") val type: String,
     val title: String,
     val status: Int,
     val detail: String,
-    val instance: String,
+    @field:Schema(format = "uri-reference") val instance: String,
     val timestamp: Instant,
 )
 

@@ -1,5 +1,6 @@
 package auth.web.dto.error;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -16,6 +17,7 @@ import java.util.Map;
 @NoArgsConstructor
 @AllArgsConstructor
 @JsonInclude(JsonInclude.Include.NON_NULL)
+@Schema(name = "ValidationProblem", requiredProperties = {"type", "title", "status", "timestamp", "details"})
 public class ValidationProblemResponse {
 
     private String type;

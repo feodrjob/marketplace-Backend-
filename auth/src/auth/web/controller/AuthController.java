@@ -12,7 +12,14 @@ import auth.web.dto.auth.RegisterBuyerRequest;
 import auth.web.dto.auth.RegisterSellerRequest;
 import auth.web.mapper.AuthDtoMapper;
 import auth.web.security.CookieHelper;
+import auth.web.dto.error.ProblemResponse;
+import auth.web.dto.error.ValidationProblemResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -41,11 +48,17 @@ public class AuthController {
     private final CookieHelper cookieHelper;
 
     @PostMapping("/register/buyer")
-    @Operation(summary = "Зарегистрировать покупателя", description = "Публичная операция. Создаёт аккаунт BUYER и открывает сессию.")
-    @ApiResponse(responseCode = "201", description = "Аккаунт покупателя создан.")
-    @ApiResponse(responseCode = "400", description = "Некорректный JSON.")
-    @ApiResponse(responseCode = "409", description = "Email уже занят.")
-    @ApiResponse(responseCode = "422", description = "Ошибки валидации полей.")
+    @Operation(operationId = "registerBuyer", summary = "Зарегистрировать покупателя", description = "Публичная операция. Создаёт аккаунт BUYER и открывает сессию.")
+    @ApiResponse(responseCode = "201", description = "Аккаунт покупателя создан.",
+            headers = @Header(name = "Set-Cookie", required = true, schema = @Schema(type = "string"),
+                    description = "refreshToken, HttpOnly, Secure, SameSite=Strict, Path=/api/v1/auth, Max-Age=2592000"),
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = AuthResponse.class)))
+    @ApiResponse(responseCode = "400", description = "Некорректный JSON.",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemResponse.class)))
+    @ApiResponse(responseCode = "409", description = "Email уже занят.",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemResponse.class)))
+    @ApiResponse(responseCode = "422", description = "Ошибки валидации полей.",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ValidationProblemResponse.class)))
     public ResponseEntity<AuthResponse> registerBuyer(
             @Valid @RequestBody RegisterBuyerRequest request
     ) {
@@ -58,11 +71,17 @@ public class AuthController {
     }
 
     @PostMapping("/register/seller")
-    @Operation(summary = "Зарегистрировать продавца", description = "Публичная операция. Создаёт активный аккаунт SELLER и открывает сессию.")
-    @ApiResponse(responseCode = "201", description = "Аккаунт продавца создан и активен.")
-    @ApiResponse(responseCode = "400", description = "Некорректный JSON.")
-    @ApiResponse(responseCode = "409", description = "Email или ИНН уже занят.")
-    @ApiResponse(responseCode = "422", description = "Ошибки валидации полей.")
+    @Operation(operationId = "registerSeller", summary = "Зарегистрировать продавца", description = "Публичная операция. Создаёт активный аккаунт SELLER и открывает сессию.")
+    @ApiResponse(responseCode = "201", description = "Аккаунт продавца создан и активен.",
+            headers = @Header(name = "Set-Cookie", required = true, schema = @Schema(type = "string"),
+                    description = "refreshToken, HttpOnly, Secure, SameSite=Strict, Path=/api/v1/auth, Max-Age=2592000"),
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = AuthResponse.class)))
+    @ApiResponse(responseCode = "400", description = "Некорректный JSON.",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemResponse.class)))
+    @ApiResponse(responseCode = "409", description = "Email или ИНН уже занят.",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemResponse.class)))
+    @ApiResponse(responseCode = "422", description = "Ошибки валидации полей.",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ValidationProblemResponse.class)))
     public ResponseEntity<AuthResponse> registerSeller(
             @Valid @RequestBody RegisterSellerRequest request
     ) {
@@ -75,11 +94,17 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    @Operation(summary = "Войти по email и паролю", description = "Публичная операция для аккаунтов BUYER, SELLER и ADMIN.")
-    @ApiResponse(responseCode = "200", description = "Сессия открыта.")
-    @ApiResponse(responseCode = "400", description = "Некорректный JSON.")
-    @ApiResponse(responseCode = "401", description = "Неизвестный email или неверный пароль.")
-    @ApiResponse(responseCode = "422", description = "Ошибки валидации полей.")
+    @Operation(operationId = "login", summary = "Войти по email и паролю", description = "Публичная операция для аккаунтов BUYER, SELLER и ADMIN.")
+    @ApiResponse(responseCode = "200", description = "Сессия открыта.",
+            headers = @Header(name = "Set-Cookie", required = true, schema = @Schema(type = "string"),
+                    description = "refreshToken, HttpOnly, Secure, SameSite=Strict, Path=/api/v1/auth, Max-Age=2592000"),
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = AuthResponse.class)))
+    @ApiResponse(responseCode = "400", description = "Некорректный JSON.",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemResponse.class)))
+    @ApiResponse(responseCode = "401", description = "Неизвестный email или неверный пароль.",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemResponse.class)))
+    @ApiResponse(responseCode = "422", description = "Ошибки валидации полей.",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ValidationProblemResponse.class)))
     public ResponseEntity<AuthResponse> login(
             @Valid @RequestBody LoginRequest request
     ) {
@@ -92,11 +117,16 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
-    @Operation(summary = "Обновить сессию по refresh-cookie", description = "Читает cookie refreshToken и выдаёт новую пару токенов.")
-    @ApiResponse(responseCode = "200", description = "Выданы новый access JWT и новая refresh-cookie.")
-    @ApiResponse(responseCode = "401", description = "Cookie отсутствует, токен недействителен, истёк или аккаунт не найден.")
+    @Operation(operationId = "refreshSession", summary = "Обновить сессию по refresh-cookie", description = "Читает cookie refreshToken и выдаёт новую пару токенов.",
+            security = @SecurityRequirement(name = "refreshCookie"))
+    @ApiResponse(responseCode = "200", description = "Выданы новый access JWT и новая refresh-cookie.",
+            headers = @Header(name = "Set-Cookie", required = true, schema = @Schema(type = "string"),
+                    description = "refreshToken, HttpOnly, Secure, SameSite=Strict, Path=/api/v1/auth, Max-Age=2592000"),
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = AccessTokenResponse.class)))
+    @ApiResponse(responseCode = "401", description = "Cookie отсутствует, токен недействителен, истёк или аккаунт не найден.",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemResponse.class)))
     public ResponseEntity<AccessTokenResponse> refresh(
-            @CookieValue(name = CookieHelper.REFRESH_TOKEN_COOKIE_NAME, required = false) String refreshToken
+            @Parameter(hidden = true) @CookieValue(name = CookieHelper.REFRESH_TOKEN_COOKIE_NAME, required = false) String refreshToken
     ) {
         if (refreshToken == null || refreshToken.isBlank()) {
             throw new InvalidTokenException("Session is invalid or expired");
@@ -110,11 +140,16 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    @Operation(summary = "Выйти из сессии", description = "Проверяет access JWT и сбрасывает refresh-cookie.")
-    @ApiResponse(responseCode = "204", description = "Команда удалить refresh-cookie отправлена.")
-    @ApiResponse(responseCode = "401", description = "Access JWT отсутствует или недействителен.")
+    @Operation(operationId = "logout", summary = "Выйти из сессии", description = "Проверяет access JWT и сбрасывает refresh-cookie.",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponse(responseCode = "204", description = "Команда удалить refresh-cookie отправлена.",
+            headers = @Header(name = "Set-Cookie", required = true, schema = @Schema(type = "string"),
+                    description = "refreshToken, HttpOnly, Secure, SameSite=Strict, Path=/api/v1/auth, Max-Age=0"),
+            content = @Content)
+    @ApiResponse(responseCode = "401", description = "Access JWT отсутствует или недействителен.",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemResponse.class)))
     public ResponseEntity<Void> logout(
-            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authHeader
+            @Parameter(hidden = true) @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authHeader
     ) {
         if (authHeader == null || !authHeader.startsWith(BEARER_PREFIX)) {
             throw new InvalidTokenException("Active access token required");

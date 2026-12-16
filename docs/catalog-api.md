@@ -107,9 +107,9 @@ SellerShopControllerTest проверяет настоящий SecurityFilterCha
 
 ## OpenAPI и Swagger UI
 
-Контракт реализованной публичной витрины генерируется springdoc из контроллеров и DTO.
-Описание не включает будущие seller/admin API и загрузку изображений.
-Операции не требуют JWT, кнопка Authorize для них не нужна.
+Springdoc генерирует контракт витрины и [управления товарами](product-management-api.md)
+из контроллеров и DTO. Витрина доступна гостю. Для кабинетов продавца и
+администратора требуется access JWT. Загрузка изображений описана в [Media API](media-api.md).
 
 При запущенном Catalog на порту по умолчанию:
 
@@ -122,10 +122,11 @@ SellerShopControllerTest проверяет настоящий SecurityFilterCha
 
 Файл контракта: `catalog/resources/static/openapi/catalog.yaml`.
 Его можно передать фронтенду, импортировать в Swagger Editor или использовать для генерации клиента.
-Изменять нужно аннотации контроллеров и DTO; YAML обновляется выгрузкой из работающего приложения:
+После изменения контроллеров и DTO обновите [контракты всех сервисов](openapi.md).
 
 ~~~powershell
-curl.exe --fail --silent --show-error "http://localhost:8083/v3/api-docs.yaml" --output catalog/resources/static/openapi/catalog.yaml
+.\gradlew.bat exportOpenApi
+.\gradlew.bat verifyOpenApi
 .\gradlew.bat :catalog:test
 ~~~
 
