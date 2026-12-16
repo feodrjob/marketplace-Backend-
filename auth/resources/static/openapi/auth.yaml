@@ -118,7 +118,7 @@ paths:
                 $ref: '#/components/schemas/ValidationProblem'
               example:
                 type: ValidationError
-                title: Unprocessable Entity
+                title: Ошибка проверки данных
                 status: 422
                 details:
                   inn: ИНН должен состоять из 10 или 12 цифр
@@ -164,7 +164,7 @@ paths:
                 $ref: '#/components/schemas/Problem'
               example:
                 type: about:blank
-                title: Unauthorized
+                title: Требуется авторизация
                 status: 401
                 detail: Неверный email или пароль
                 instance: /api/v1/auth/login
@@ -203,7 +203,7 @@ paths:
                 $ref: '#/components/schemas/Problem'
               example:
                 type: about:blank
-                title: Unauthorized
+                title: Требуется авторизация
                 status: 401
                 detail: Сессия недействительна или истекла
                 instance: /api/v1/auth/refresh
@@ -322,7 +322,7 @@ paths:
                 $ref: '#/components/schemas/ValidationProblem'
               example:
                 type: ValidationError
-                title: Unprocessable Entity
+                title: Ошибка проверки данных
                 status: 422
                 details:
                   inn: ИНН нельзя изменить после регистрации
@@ -604,7 +604,7 @@ components:
             $ref: '#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Bad Request
+            title: Некорректный запрос
             status: 400
             detail: Не удалось прочитать JSON запроса
             timestamp: '2026-11-11T12:00:00Z'
@@ -616,7 +616,7 @@ components:
             $ref: '#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Conflict
+            title: Конфликт данных
             status: 409
             detail: Пользователь с таким email уже зарегистрирован
             timestamp: '2026-11-11T12:00:00Z'
@@ -628,7 +628,7 @@ components:
             $ref: '#/components/schemas/ValidationProblem'
           example:
             type: ValidationError
-            title: Unprocessable Entity
+            title: Ошибка проверки данных
             status: 422
             details:
               email: Некорректный формат email
@@ -647,7 +647,7 @@ components:
             $ref: '#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Unauthorized
+            title: Требуется авторизация
             status: 401
             detail: Требуется действующий access-токен
             timestamp: '2026-11-11T12:00:00Z'

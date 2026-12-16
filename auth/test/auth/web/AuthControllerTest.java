@@ -149,8 +149,8 @@ class AuthControllerTest {
                     .andExpect(status().is(422))
                     .andExpect(jsonPath("$.type", is("ValidationError")))
                     .andExpect(jsonPath("$.status", is(422)))
-                    .andExpect(jsonPath("$.details.email", is("Invalid email format")))
-                    .andExpect(jsonPath("$.details.password", containsString("8")));
+                    .andExpect(jsonPath("$.details.email", is("Некорректный формат email")))
+                    .andExpect(jsonPath("$.details.password", is("Пароль должен содержать не менее 8 символов")));
         }
 
         @Test
@@ -171,7 +171,7 @@ class AuthControllerTest {
                             .content(requestJson))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.status", is(409)))
-                    .andExpect(jsonPath("$.detail", is("User with this email is already registered")));
+                    .andExpect(jsonPath("$.detail", is("Пользователь с таким email уже зарегистрирован")));
         }
 
         @Test
@@ -182,7 +182,7 @@ class AuthControllerTest {
                             .content("{ not valid json }"))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.status", is(400)))
-                    .andExpect(jsonPath("$.detail", is("Failed to read request JSON")));
+                    .andExpect(jsonPath("$.detail", is("Не удалось прочитать JSON запроса")));
         }
     }
 
@@ -238,7 +238,7 @@ class AuthControllerTest {
                     .andExpect(status().is(422))
                     .andExpect(jsonPath("$.type", is("ValidationError")))
                     .andExpect(jsonPath("$.status", is(422)))
-                    .andExpect(jsonPath("$.details.inn", is("INN must consist of 10 or 12 digits")));
+                    .andExpect(jsonPath("$.details.inn", is("ИНН должен состоять из 10 или 12 цифр")));
         }
     }
 
@@ -289,7 +289,7 @@ class AuthControllerTest {
                             .content(requestJson))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.status", is(401)))
-                    .andExpect(jsonPath("$.detail", is("Invalid email or password")));
+                    .andExpect(jsonPath("$.detail", is("Неверный email или пароль")));
         }
     }
 
@@ -319,7 +319,7 @@ class AuthControllerTest {
             mockMvc.perform(post("/api/v1/auth/refresh"))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.status", is(401)))
-                    .andExpect(jsonPath("$.detail", is("Session is invalid or expired")));
+                    .andExpect(jsonPath("$.detail", is("Сессия недействительна или истекла")));
         }
 
         @Test
@@ -332,7 +332,7 @@ class AuthControllerTest {
                             .cookie(new Cookie("refreshToken", "expired.jwt")))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.status", is(401)))
-                    .andExpect(jsonPath("$.detail", is("Session is invalid or expired")));
+                    .andExpect(jsonPath("$.detail", is("Сессия недействительна или истекла")));
         }
     }
 
@@ -360,7 +360,7 @@ class AuthControllerTest {
             mockMvc.perform(post("/api/v1/auth/logout"))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.status", is(401)))
-                    .andExpect(jsonPath("$.detail", is("Active access token required")));
+                    .andExpect(jsonPath("$.detail", is("Требуется действующий токен доступа")));
         }
 
         @Test
@@ -373,7 +373,7 @@ class AuthControllerTest {
                             .header(HttpHeaders.AUTHORIZATION, "Bearer invalid.access.jwt"))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.status", is(401)))
-                    .andExpect(jsonPath("$.detail", is("Active access token required")));
+                    .andExpect(jsonPath("$.detail", is("Требуется действующий токен доступа")));
         }
     }
 }

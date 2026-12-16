@@ -95,7 +95,7 @@ class UserControllerTest {
             mockMvc.perform(get("/api/v1/users/me"))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.status", is(401)))
-                    .andExpect(jsonPath("$.detail", is("Active access token required")));
+                    .andExpect(jsonPath("$.detail", is("Требуется действующий токен доступа")));
         }
 
         @Test
@@ -108,7 +108,7 @@ class UserControllerTest {
                             .header(HttpHeaders.AUTHORIZATION, "Bearer invalid.access.jwt"))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.status", is(401)))
-                    .andExpect(jsonPath("$.detail", is("Session is invalid or expired")));
+                    .andExpect(jsonPath("$.detail", is("Сессия недействительна или истекла")));
         }
     }
 
@@ -171,7 +171,7 @@ class UserControllerTest {
                     .andExpect(status().is(422))
                     .andExpect(jsonPath("$.type", is("ValidationError")))
                     .andExpect(jsonPath("$.status", is(422)))
-                    .andExpect(jsonPath("$.details.inn", is("INN cannot be changed after registration")));
+                    .andExpect(jsonPath("$.details.inn", is("ИНН нельзя изменить после регистрации")));
         }
 
         @Test
@@ -182,7 +182,7 @@ class UserControllerTest {
                             .content("{}"))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.status", is(401)))
-                    .andExpect(jsonPath("$.detail", is("Active access token required")));
+                    .andExpect(jsonPath("$.detail", is("Требуется действующий токен доступа")));
         }
     }
 }
