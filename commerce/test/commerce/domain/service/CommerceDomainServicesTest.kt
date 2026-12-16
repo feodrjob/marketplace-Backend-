@@ -63,10 +63,10 @@ class CommerceDomainServicesTest {
         cartService = CartService(cartRepo, catalog, clock)
         walletService = WalletService(walletRepo, txRepo, idempotencyRepo, txRunner, clock)
         checkoutService = CheckoutService(cartRepo, walletRepo, txRepo, orderRepo, idempotencyRepo, catalog, txRunner, clock = clock)
-        orderService = OrderService(orderRepo, walletRepo, txRepo, txRunner, clock)
+        orderService = OrderService(orderRepo, walletRepo, txRepo, catalog, txRunner, clock)
 
-        catalog.put(CatalogProductSnapshot(productA, sellerA, "Shop A", "Item A", 300, CartProductStatus.ACTIVE, true, mediaA))
-        catalog.put(CatalogProductSnapshot(productB, sellerB, "Shop B", "Item B", 200, CartProductStatus.ACTIVE, true, null))
+        catalog.put(CatalogProductSnapshot(productA, sellerA, "Shop A", "Item A", 300, 10, CartProductStatus.ACTIVE, true, mediaA))
+        catalog.put(CatalogProductSnapshot(productB, sellerB, "Shop B", "Item B", 200, 10, CartProductStatus.ACTIVE, true, null))
     }
 
     @Test
@@ -82,7 +82,7 @@ class CommerceDomainServicesTest {
 
         // Hide product A and delete product B after adding
         cartService.addItem(buyerId, productB, 1)
-        catalog.put(CatalogProductSnapshot(productA, sellerA, "Shop A", "Item A", 300, CartProductStatus.HIDDEN, false, mediaA))
+        catalog.put(CatalogProductSnapshot(productA, sellerA, "Shop A", "Item A", 300, 10, CartProductStatus.HIDDEN, false, mediaA))
         catalog.remove(productB)
 
         val view = cartService.getCart(buyerId)
@@ -105,13 +105,44 @@ class CommerceDomainServicesTest {
     @Test
     fun cartRejectsSelfPurchaseAndInactiveProducts() {
         val ownProduct = UUID.randomUUID()
-        catalog.put(CatalogProductSnapshot(ownProduct, buyerId, "Own Shop", "Self", 100, CartProductStatus.ACTIVE, true, null))
+        catalog.put(CatalogProductSnapshot(ownProduct, buyerId, "Own Shop", "Self", 100, 10, CartProductStatus.ACTIVE, true, null))
         assertThrows(FieldValidationException::class.java) { cartService.addItem(buyerId, ownProduct, 1) }
 
         val hidden = UUID.randomUUID()
-        catalog.put(CatalogProductSnapshot(hidden, sellerA, "Shop A", "Hidden", 100, CartProductStatus.HIDDEN, false, null))
+        catalog.put(CatalogProductSnapshot(hidden, sellerA, "Shop A", "Hidden", 100, 0, CartProductStatus.HIDDEN, false, null))
         assertThrows(FieldValidationException::class.java) { cartService.addItem(buyerId, hidden, 1) }
         assertThrows(ResourceNotFoundException::class.java) { cartService.addItem(buyerId, UUID.randomUUID(), 1) }
+    }
+
+    @Test
+    fun enforcesStockLimitsInCartCheckoutAndCancelRelease() {
+        catalog.put(CatalogProductSnapshot(productA, sellerA, "Shop A", "Арбуз", 300, 3, CartProductStatus.ACTIVE, true, mediaA))
+
+        assertThrows(FieldValidationException::class.java) { cartService.addItem(buyerId, productA, 4) }
+        val added = cartService.addItem(buyerId, productA, 2)
+        assertEquals(3, added.items[0].availableStock)
+        assertThrows(FieldValidationException::class.java) { cartService.addItem(buyerId, productA, 2) }
+        assertThrows(FieldValidationException::class.java) { cartService.updateQuantity(buyerId, productA, 4) }
+
+        // Put all 3 remaining units into cart and buy them out
+        cartService.updateQuantity(buyerId, productA, 3)
+        walletService.selfTopUp(buyerId, "topup-stock", 5000L, TopUpMethod.FAKE_SBP)
+        val checkout = checkoutService.checkout(buyerId, "chk-stock", null)
+        assertEquals(900L, checkout.totalPaid)
+
+        // Stock hit 0 and became HIDDEN in catalog
+        val depleted = catalog.products[productA]!!
+        assertEquals(0, depleted.stock)
+        assertEquals(CartProductStatus.HIDDEN, depleted.status)
+        assertFalse(depleted.available)
+
+        // Cancelling the order restores stock and re-activates visibility
+        val cancelled = orderService.cancelOrder(buyerId, checkout.orders[0].id)
+        assertEquals(OrderStatus.CANCELLED, cancelled.status)
+        val restored = catalog.products[productA]!!
+        assertEquals(3, restored.stock)
+        assertEquals(CartProductStatus.ACTIVE, restored.status)
+        assertTrue(restored.available)
     }
 
     @Test

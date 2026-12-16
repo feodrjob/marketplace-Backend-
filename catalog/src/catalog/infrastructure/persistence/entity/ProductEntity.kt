@@ -47,6 +47,9 @@ class ProductEntity(
     @Column(name = "price", nullable = false)
     var price: Long = 0L,
 
+    @Column(name = "stock", nullable = false)
+    var stock: Int = 0,
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 50)
     var status: ProductStatus = ProductStatus.ACTIVE

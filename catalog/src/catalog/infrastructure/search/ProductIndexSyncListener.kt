@@ -29,6 +29,7 @@ sealed interface ProductIndexEvent {
         val title: String,
         val description: String?,
         val price: Long,
+        val stock: Int = 0,
         val createdAt: Instant,
     ) : ProductIndexEvent
 
@@ -56,6 +57,7 @@ class ProductIndexEntityListener {
                 title = entity.title,
                 description = entity.description,
                 price = entity.price,
+                stock = entity.stock,
                 createdAt = createdAt,
             )
         )
@@ -117,6 +119,7 @@ class ProductIndexSyncListener(
                 title = event.title,
                 description = event.description,
                 price = event.price,
+                stock = event.stock,
                 createdAt = event.createdAt,
             )
         )

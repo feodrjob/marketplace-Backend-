@@ -226,4 +226,45 @@ class InMemoryCatalogProductLookup : CatalogProductLookup {
 
     override fun validateBatch(productIds: Collection<UUID>): Map<UUID, CatalogProductSnapshot> =
         productIds.mapNotNull { id -> products[id]?.let { id to it } }.toMap()
+
+    @Synchronized
+    override fun reserveStock(items: List<commerce.domain.model.StockChangeItem>) {
+        for (item in items) {
+            val current = products[item.productId]
+                ?: throw commerce.exception.BusinessConflictException("Товар не найден")
+            if (!current.available || current.stock < item.quantity) {
+                throw commerce.exception.BusinessConflictException(
+                    "Недостаточно товара '${current.title}' на складе: доступно ${current.stock}, запрошено ${item.quantity}",
+                )
+            }
+        }
+        for (item in items) {
+            val current = products.getValue(item.productId)
+            val remaining = current.stock - item.quantity
+            val nextStatus = if (remaining == 0) commerce.common.enums.CartProductStatus.HIDDEN else current.status
+            products[item.productId] = current.copy(
+                stock = remaining,
+                status = nextStatus,
+                available = remaining > 0 && nextStatus == commerce.common.enums.CartProductStatus.ACTIVE,
+            )
+        }
+    }
+
+    @Synchronized
+    override fun releaseStock(items: List<commerce.domain.model.StockChangeItem>) {
+        for (item in items) {
+            val current = products[item.productId] ?: continue
+            val newStock = current.stock + item.quantity
+            val nextStatus = if (current.status == commerce.common.enums.CartProductStatus.HIDDEN && current.stock == 0 && newStock > 0) {
+                commerce.common.enums.CartProductStatus.ACTIVE
+            } else {
+                current.status
+            }
+            products[item.productId] = current.copy(
+                stock = newStock,
+                status = nextStatus,
+                available = newStock > 0 && nextStatus == commerce.common.enums.CartProductStatus.ACTIVE,
+            )
+        }
+    }
 }

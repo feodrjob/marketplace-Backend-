@@ -16,6 +16,20 @@ import org.springframework.web.bind.annotation.*
 import org.springframework.web.client.RestClient
 import java.util.UUID
 
+internal data class SellerDirectoryParams(val query: String, val page: Int, val size: Int)
+
+internal fun parseSellerDirectoryParams(parameters: MultiValueMap<String, String>): SellerDirectoryParams {
+    if (parameters.any { it.key !in setOf("q", "page", "size") || it.value.size != 1 }) {
+        throw InvalidCatalogQueryException("Invalid seller query")
+    }
+    fun number(key: String, default: Int): Int = if (!parameters.containsKey(key)) default
+    else parameters.getFirst(key)?.toIntOrNull() ?: throw InvalidCatalogQueryException("Invalid $key")
+    val page = number("page", 0)
+    val size = number("size", 20)
+    if (page < 0 || size !in 1..100) throw InvalidCatalogQueryException("Invalid page or size")
+    return SellerDirectoryParams(parameters.getFirst("q")?.trim() ?: "", page, size)
+}
+
 @RestController
 @RequestMapping("/api/v1/admin/sellers", produces = ["application/json"])
 @SecurityRequirement(name = "bearerAuth")
@@ -34,16 +48,16 @@ class AdminSellerController(@param:Qualifier("authRestClient") private val auth:
         ApiResponse(responseCode = "403", description = "Admin required", content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemResponse::class))]),
         ApiResponse(responseCode = "503", description = "Auth unavailable", content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemResponse::class))]),
     )
-    fun search(@Parameter(hidden = true) @RequestParam parameters: MultiValueMap<String, String>,
-        @Parameter(hidden = true) @RequestHeader("Authorization") bearer: String): SellerOptionPageResponse {
-        if (parameters.any { it.key !in setOf("q", "page", "size") || it.value.size != 1 }) throw InvalidCatalogQueryException("Invalid seller query")
-        fun number(key: String, default: Int): Int = if (!parameters.containsKey(key)) default
-            else parameters.getFirst(key)?.toIntOrNull() ?: throw InvalidCatalogQueryException("Invalid $key")
-        val page = number("page", 0); val size = number("size", 20)
-        if (page < 0 || size !in 1..100) throw InvalidCatalogQueryException("Invalid page or size")
-        return auth.get().uri { builder -> builder.path("/api/v1/admin/sellers")
-            .queryParam("q", "{q}").queryParam("page", page).queryParam("size", size)
-            .build(parameters.getFirst("q")?.trim() ?: "") }
+    fun search(
+        @Parameter(hidden = true) @RequestParam parameters: MultiValueMap<String, String>,
+        @Parameter(hidden = true) @RequestHeader("Authorization") bearer: String,
+    ): SellerOptionPageResponse {
+        val parsed = parseSellerDirectoryParams(parameters)
+        return auth.get().uri { builder ->
+            builder.path("/api/v1/admin/sellers")
+                .queryParam("q", "{q}").queryParam("page", parsed.page).queryParam("size", parsed.size)
+                .build(parsed.query)
+        }
             .header("Authorization", bearer).retrieve().body(SellerOptionPageResponse::class.java)
             ?: throw CatalogDependencyException("Empty Auth directory response")
     }

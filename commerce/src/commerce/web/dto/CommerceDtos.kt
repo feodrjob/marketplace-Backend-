@@ -22,7 +22,7 @@ data class UpdateCartItemRequest(
 @Schema(
     requiredProperties = [
         "id", "productId", "sellerId", "companyName", "title", "price",
-        "imageMediaId", "quantity", "subtotal", "productStatus", "available",
+        "imageMediaId", "quantity", "availableStock", "subtotal", "productStatus", "available",
         "unavailableReason", "createdAt", "updatedAt",
     ],
 )
@@ -35,6 +35,7 @@ data class CartItemResponse(
     val price: Long?,
     val imageMediaId: UUID?,
     val quantity: Int,
+    val availableStock: Int?,
     val subtotal: Long?,
     val productStatus: CartProductStatus,
     val available: Boolean,

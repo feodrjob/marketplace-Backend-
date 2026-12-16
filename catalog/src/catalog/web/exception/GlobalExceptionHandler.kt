@@ -1,6 +1,7 @@
 package catalog.web.exception
 
 import catalog.exception.ProductArchivedException
+import catalog.exception.ProductStockConflictException
 import catalog.exception.InvalidProductCommandException
 import catalog.exception.CatalogDependencyException
 import org.springframework.http.converter.HttpMessageNotReadableException
@@ -10,6 +11,7 @@ import catalog.exception.SellerShopUnavailableException
 import catalog.exception.CategoryNotFoundException
 import catalog.exception.InvalidCatalogQueryException
 import catalog.exception.ProductNotFoundException
+import catalog.exception.SellerNotFoundException
 import catalog.web.dto.error.ProblemResponse
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
@@ -40,7 +42,12 @@ class GlobalExceptionHandler {
         return problem(HttpStatus.BAD_REQUEST, detail, request)
     }
 
-    @ExceptionHandler(ProductNotFoundException::class, CategoryNotFoundException::class, ManagedProductNotFoundException::class)
+    @ExceptionHandler(
+        ProductNotFoundException::class,
+        CategoryNotFoundException::class,
+        ManagedProductNotFoundException::class,
+        SellerNotFoundException::class,
+    )
     fun handleNotFound(exception: RuntimeException, request: HttpServletRequest): ResponseEntity<ProblemResponse> {
         return problem(HttpStatus.NOT_FOUND, exception.message ?: "Resource not found", request)
     }
@@ -59,9 +66,9 @@ class GlobalExceptionHandler {
     fun invalidProduct(exception: InvalidProductCommandException, request: HttpServletRequest): ResponseEntity<ProblemResponse> =
         problem(HttpStatus.UNPROCESSABLE_CONTENT, exception.message ?: "Invalid product", request)
 
-    @ExceptionHandler(ProductArchivedException::class)
-    fun archived(exception: ProductArchivedException, request: HttpServletRequest): ResponseEntity<ProblemResponse> =
-        problem(HttpStatus.CONFLICT, exception.message ?: "Product archived", request)
+    @ExceptionHandler(ProductArchivedException::class, ProductStockConflictException::class)
+    fun conflict(exception: RuntimeException, request: HttpServletRequest): ResponseEntity<ProblemResponse> =
+        problem(HttpStatus.CONFLICT, exception.message ?: "Conflict", request)
 
     private fun problem(status: HttpStatus, detail: String, request: HttpServletRequest): ResponseEntity<ProblemResponse> {
         val body = ProblemResponse(

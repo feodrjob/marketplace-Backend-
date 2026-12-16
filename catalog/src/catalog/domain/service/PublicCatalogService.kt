@@ -9,12 +9,15 @@ import catalog.domain.model.ProductListingQuery
 import catalog.domain.model.ProductModel
 import catalog.domain.model.ProductPage
 import catalog.domain.model.PublicProductCard
+import catalog.domain.model.SellerShop
+import catalog.domain.model.SellerShopPage
 import catalog.domain.repository.CategoryRepository
 import catalog.domain.repository.ProductRepository
 import catalog.domain.repository.ProductSearchRepository
 import catalog.domain.repository.SellerShopLookup
 import catalog.exception.CategoryNotFoundException
 import catalog.exception.ProductNotFoundException
+import catalog.exception.SellerNotFoundException
 import java.util.UUID
 
 /**
@@ -112,6 +115,35 @@ class PublicCatalogService(
             throw ProductNotFoundException()
         }
         return toCard(product, categoriesById.getValue(product.categoryId))
+    }
+
+    /** Ищет публичных продавцов для фильтра и перехода на страницу магазина. */
+    fun listSellers(query: String, page: Int, size: Int): SellerShopPage =
+        sellerShops.searchPublic(query, page, size)
+
+    /** Возвращает публичные данные магазина продавца или 404. */
+    fun getSeller(sellerId: UUID): SellerShop =
+        sellerShops.findBySellerId(sellerId) ?: throw SellerNotFoundException()
+
+    /** Возвращает активные товары выбранного продавца с фильтрацией и сортировкой витрины. */
+    fun listSellerProducts(sellerId: UUID, query: ProductListingQuery): ProductPage {
+        getSeller(sellerId)
+        val scoped = ProductListingQuery(
+            text = query.text,
+            priceMin = query.priceMin,
+            priceMax = query.priceMax,
+            sellerIds = setOf(sellerId),
+            excludedSellerIds = emptySet(),
+            categorySlugs = query.categorySlugs,
+            excludedCategorySlugs = query.excludedCategorySlugs,
+            categoryIds = query.categoryIds,
+            excludedCategoryIds = query.excludedCategoryIds,
+            sort = query.sort,
+            page = query.page,
+            size = query.size,
+            unpaged = query.unpaged,
+        )
+        return listProducts(scoped)
     }
 
     private fun scope(parentId: UUID?, visible: List<CategoryModel>): List<CategoryModel> {

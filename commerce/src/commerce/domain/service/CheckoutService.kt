@@ -5,6 +5,7 @@ import commerce.domain.mapper.OrderSplitMapper
 import commerce.domain.model.BonusTransactionModel
 import commerce.domain.model.CheckoutResult
 import commerce.domain.model.OrderPaymentRef
+import commerce.domain.model.StockChangeItem
 import commerce.domain.repository.BonusTransactionRepository
 import commerce.domain.repository.CartRepository
 import commerce.domain.repository.CatalogProductLookup
@@ -62,8 +63,11 @@ class CheckoutService(
                 if (snapshot.sellerId == buyerId) {
                     throw ValidationBusinessException("Нельзя оформить заказ на собственный товар")
                 }
-                if (!snapshot.available) {
+                if (!snapshot.available || snapshot.stock <= 0) {
                     throw BusinessConflictException("Товар '${snapshot.title}' недоступен для покупки")
+                }
+                if (item.quantity > snapshot.stock) {
+                    throw BusinessConflictException("Недостаточно товара '${snapshot.title}' на складе: доступно ${snapshot.stock}, запрошено ${item.quantity}")
                 }
                 item to snapshot
             }
@@ -83,36 +87,48 @@ class CheckoutService(
                 throw ValidationBusinessException("Недостаточно бонусов на счёте")
             }
 
-            orders.saveAll(createdOrders)
-            val remainingBalance = wallet.balance - totalPaid
-            wallets.updateBalance(buyerId, remainingBalance, wallet.version + 1, now)
+            val stockItems = resolved.map { (item, _) -> StockChangeItem(item.productId, item.quantity) }
+            catalog.reserveStock(stockItems)
 
-            val paymentRefs = createdOrders.map { order ->
-                val tx = transactions.save(
-                    BonusTransactionModel(
-                        id = UUID.randomUUID(),
-                        buyerId = buyerId,
-                        amount = -order.totalAmount,
-                        operationType = BonusOperationType.ORDER_PAYMENT,
-                        orderId = order.id,
-                        adminUserId = null,
-                        reason = "Оплата заказа ${order.orderNumber}",
-                        idempotencyKey = idempotencyKey,
-                        createdAt = now,
-                    ),
+            try {
+                orders.saveAll(createdOrders)
+                val remainingBalance = wallet.balance - totalPaid
+                wallets.updateBalance(buyerId, remainingBalance, wallet.version + 1, now)
+
+                val paymentRefs = createdOrders.map { order ->
+                    val tx = transactions.save(
+                        BonusTransactionModel(
+                            id = UUID.randomUUID(),
+                            buyerId = buyerId,
+                            amount = -order.totalAmount,
+                            operationType = BonusOperationType.ORDER_PAYMENT,
+                            orderId = order.id,
+                            adminUserId = null,
+                            reason = "Оплата заказа ${order.orderNumber}",
+                            idempotencyKey = idempotencyKey,
+                            createdAt = now,
+                        ),
+                    )
+                    OrderPaymentRef(orderId = order.id, transactionId = tx.id)
+                }
+
+                cart.clear(buyerId)
+                val result = CheckoutResult(
+                    orders = createdOrders,
+                    totalPaid = totalPaid,
+                    remainingBalance = remainingBalance,
+                    transactions = paymentRefs,
                 )
-                OrderPaymentRef(orderId = order.id, transactionId = tx.id)
+                idempotency.saveCheckout(idempotencyKey, buyerId, requestHash, result, now)
+                result
+            } catch (ex: Throwable) {
+                try {
+                    catalog.releaseStock(stockItems)
+                } catch (_: Throwable) {
+                    // Best-effort compensating release if DB commit fails after reserving stock.
+                }
+                throw ex
             }
-
-            cart.clear(buyerId)
-            val result = CheckoutResult(
-                orders = createdOrders,
-                totalPaid = totalPaid,
-                remainingBalance = remainingBalance,
-                transactions = paymentRefs,
-            )
-            idempotency.saveCheckout(idempotencyKey, buyerId, requestHash, result, now)
-            result
         }
     }
 }

@@ -7,7 +7,7 @@ import java.util.UUID
 /**
  * Товар в публичном ответе API.
  */
-@Schema(description = "Карточка доступного товара", requiredProperties = ["id", "title", "description", "price", "categoryId", "categoryName", "categorySlug", "images", "sellerId", "companyName", "sellerDescription", "createdAt", "updatedAt"])
+@Schema(description = "Карточка доступного товара", requiredProperties = ["id", "title", "description", "price", "stock", "categoryId", "categoryName", "categorySlug", "images", "sellerId", "companyName", "sellerDescription", "createdAt", "updatedAt"])
 data class ProductResponse(
     @field:Schema(description = "Идентификатор товара", example = "00000000-0000-0000-0000-000000000101")
     val id: UUID,
@@ -17,6 +17,8 @@ data class ProductResponse(
     val description: String?,
     @field:Schema(description = "Цена в целых бонусах", example = "1500", minimum = "1")
     val price: Long,
+    @field:Schema(description = "Остаток товара на складе", example = "10", minimum = "0")
+    val stock: Int,
     @field:Schema(description = "Идентификатор категории", example = "00000000-0000-0000-0000-000000000001")
     val categoryId: UUID,
     @field:Schema(description = "Название категории", example = "Книги")

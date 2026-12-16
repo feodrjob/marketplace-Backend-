@@ -203,7 +203,14 @@ class PublicCatalogApiTest : ElasticsearchUnitTestConfiguration() {
         assertTrue(document["openapi"].stringValue().startsWith("3.1."))
         val paths = document["paths"]
         assertEquals(
-            setOf("/api/v1/catalog/products", "/api/v1/catalog/products/{id}", "/api/v1/catalog/categories"),
+            setOf(
+                "/api/v1/catalog/products",
+                "/api/v1/catalog/products/{id}",
+                "/api/v1/catalog/categories",
+                "/api/v1/catalog/sellers",
+                "/api/v1/catalog/sellers/{sellerId}",
+                "/api/v1/catalog/sellers/{sellerId}/products",
+            ),
             paths.propertyNames().filter { it.startsWith("/api/v1/catalog/") }.toSet(),
         )
         val products = paths["/api/v1/catalog/products"]["get"]
@@ -252,13 +259,49 @@ class PublicCatalogApiTest : ElasticsearchUnitTestConfiguration() {
     }
 
     @Test
+    fun listsPublicSellersAndSellerStorefrontProductsWithFilteringAndSorting() {
+        val sellersResp = request("/sellers", listOf("q" to "Тмыв", "page" to "0", "size" to "10"))
+        assertEquals(200, sellersResp.statusCode(), sellersResp.body())
+        val sellersBody = json.readTree(sellersResp.body())
+        assertEquals(1, sellersBody["total"].asInt())
+        assertEquals(sellerB.toString(), sellersBody["items"][0]["sellerId"].stringValue())
+        assertEquals("ООО \"Тмыв денег\"", sellersBody["items"][0]["companyName"].stringValue())
+        assertFalse(sellersBody["items"][0].has("email"))
+
+        val sellerInfo = request("/sellers/$sellerB")
+        assertEquals(200, sellerInfo.statusCode(), sellerInfo.body())
+        assertEquals("ООО \"Тмыв денег\"", json.readTree(sellerInfo.body())["companyName"].stringValue())
+
+        val unknownSellerId = UUID.randomUUID()
+        sellerNotFoundId = unknownSellerId
+        try {
+            assertEquals(404, request("/sellers/$unknownSellerId").statusCode())
+            assertEquals(404, request("/sellers/$unknownSellerId/products").statusCode())
+        } finally {
+            sellerNotFoundId = null
+        }
+
+        val sellerProductsResp = request(
+            "/sellers/$sellerA/products",
+            listOf("f[category]" to "books,auto", "sort" to "price,desc"),
+        )
+        assertEquals(200, sellerProductsResp.statusCode(), sellerProductsResp.body())
+        val sellerProducts = json.readTree(sellerProductsResp.body())
+        assertEquals(2, sellerProducts["total"].asInt())
+        assertEquals(listOf(20L, 10L), sellerProducts["items"].toList().map { it["price"].asLong() })
+        assertTrue(sellerProducts["items"].toList().all { it["stock"].asInt() == 10 })
+
+        assertEquals(400, request("/sellers/$sellerA/products", listOf("f[sellerId]" to sellerB.toString())).statusCode())
+    }
+
+    @Test
     fun documentsManagedRoutesSuccessBodiesAndProblemErrors() {
         val document = json.readTree(documentationRequest("/v3/api-docs").body())
         val paths = document["paths"]
         for (role in listOf("seller", "admin")) {
             for ((suffix, method, success) in listOf(Triple("", "get", "200"), Triple("", "post", "201"),
                 Triple("/{id}", "get", "200"), Triple("/{id}", "put", "200"),
-                Triple("/{id}/status", "patch", "200"), Triple("/{id}", "delete", "204"))) {
+                Triple("/{id}/status", "patch", "200"), Triple("/{id}/stock", "patch", "200"), Triple("/{id}", "delete", "204"))) {
                 val operation = paths["/api/v1/$role/products$suffix"][method]
                 assertFalse(operation["security"].isEmpty)
                 assertNotNull(operation["responses"][success], "$role $method $suffix")
@@ -307,7 +350,7 @@ class PublicCatalogApiTest : ElasticsearchUnitTestConfiguration() {
     ): ProductDocument {
         val created = Instant.parse("2026-01-01T00:00:00Z").plusSeconds(number.toLong())
         jdbcTemplate.update(
-            "INSERT INTO catalog.products(id, seller_id, category_id, title, price, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO catalog.products(id, seller_id, category_id, title, price, stock, status, created_at) VALUES (?, ?, ?, ?, ?, 10, ?, ?)",
             id(number), sellerId, categoryId, title, price, status.name, java.sql.Timestamp.from(created),
         )
         return ProductDocument(
@@ -319,6 +362,7 @@ class PublicCatalogApiTest : ElasticsearchUnitTestConfiguration() {
             status = status.name,
             title = title,
             price = price,
+            stock = 10,
             createdAt = created,
         )
     }
@@ -328,13 +372,44 @@ class PublicCatalogApiTest : ElasticsearchUnitTestConfiguration() {
     companion object {
         private val sellerStatus = AtomicInteger(200)
         private val sellerRequests = AtomicInteger(0)
+        @Volatile
+        private var sellerNotFoundId: UUID? = null
         private val sellerServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
-            createContext("/api/v1/sellers/") { exchange ->
-                sellerRequests.incrementAndGet()
-                val sellerId = exchange.requestURI.path.removeSuffix("/shop").substringAfterLast('/')
+            createContext("/api/v1/sellers") { exchange ->
+                val path = exchange.requestURI.path
                 val status = sellerStatus.get()
+                if (path == "/api/v1/sellers") {
+                    val rawQuery = exchange.requestURI.rawQuery ?: ""
+                    val body = if (status == 200) {
+                        val filterText = java.net.URLDecoder.decode(rawQuery, StandardCharsets.UTF_8)
+                        val sellers = listOf(
+                            """{"sellerId":"00000000-0000-0000-0000-000000000010","companyName":"Магазин книг","description":"Описание магазина"}""",
+                            """{"sellerId":"00000000-0000-0000-0000-000000000011","companyName":"ООО \"Тмыв денег\"","description":"Лучшие товары"}""",
+                        ).filter {
+                            !filterText.contains("q=Тмыв") || it.contains("Тмыв")
+                        }
+                        """{"items":[${sellers.joinToString(",")}],"page":0,"size":10,"total":${sellers.size}}"""
+                    } else {
+                        """{"detail":"upstream failure"}"""
+                    }
+                    val bytes = body.toByteArray(StandardCharsets.UTF_8)
+                    exchange.responseHeaders.add("Content-Type", "application/json")
+                    exchange.sendResponseHeaders(status, bytes.size.toLong())
+                    exchange.responseBody.use { it.write(bytes) }
+                    return@createContext
+                }
+                sellerRequests.incrementAndGet()
+                val sellerId = path.removeSuffix("/shop").substringAfterLast('/')
+                if (sellerNotFoundId?.toString() == sellerId) {
+                    val bytes = """{"detail":"not found"}""".toByteArray(StandardCharsets.UTF_8)
+                    exchange.responseHeaders.add("Content-Type", "application/json")
+                    exchange.sendResponseHeaders(404, bytes.size.toLong())
+                    exchange.responseBody.use { it.write(bytes) }
+                    return@createContext
+                }
+                val companyName = if (sellerId.endsWith("000000000011")) """ООО \"Тмыв денег\"""" else "Магазин книг"
                 val body = if (status == 200) {
-                    """{"sellerId":"$sellerId","companyName":"Магазин книг","description":"Описание магазина"}"""
+                    """{"sellerId":"$sellerId","companyName":"$companyName","description":"Описание магазина"}"""
                 } else {
                     """{"detail":"upstream failure"}"""
                 }

@@ -18,6 +18,8 @@ tags:
   description: Публичные категории витрины
 - name: Products
   description: Публичный поиск и карточки товаров
+- name: Sellers
+  description: Публичные страницы и поиск продавцов
 paths:
   /api/v1/admin/products/{id}:
     get:
@@ -604,11 +606,156 @@ paths:
                 $ref: "#/components/schemas/ManagedProductResponse"
       security:
       - bearerAuth: []
+  /api/v1/seller/products/{id}/stock:
+    patch:
+      tags:
+      - Managed products
+      summary: Set exact stock or apply delta adjustment
+      description: Pass either stock (>= 0) or non-zero delta. Setting stock to 0
+        switches ACTIVE to HIDDEN; replenishing from 0 switches HIDDEN back to ACTIVE.
+      operationId: stock
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStockRequest"
+        required: true
+      responses:
+        "200":
+          description: Updated stock
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "422":
+          description: Negative stock
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "400":
+          description: "Invalid JSON, UUID or requested status"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "401":
+          description: Access JWT required
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "403":
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "404":
+          description: Product not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "409":
+          description: Archived product or product referenced by orders
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "503":
+          description: Dependency unavailable; deletion is blocked
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+      security:
+      - bearerAuth: []
+  /api/v1/admin/products/{id}/stock:
+    patch:
+      tags:
+      - Managed products
+      summary: Set exact stock or apply delta adjustment
+      description: Pass either stock (>= 0) or non-zero delta. Setting stock to 0
+        switches ACTIVE to HIDDEN; replenishing from 0 switches HIDDEN back to ACTIVE.
+      operationId: stock_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStockRequest"
+        required: true
+      responses:
+        "200":
+          description: Updated stock
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedProductResponse"
+        "422":
+          description: Negative stock
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "400":
+          description: "Invalid JSON, UUID or requested status"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "401":
+          description: Access JWT required
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "403":
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "404":
+          description: Product not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "409":
+          description: Archived product or product referenced by orders
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "503":
+          description: Dependency unavailable; deletion is blocked
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+      security:
+      - bearerAuth: []
   /api/v1/seller/products/{id}/status:
     patch:
       tags:
       - Managed products
-      summary: Switch ACTIVE and HIDDEN; ARCHIVED is terminal; same status is idempotent
+      summary: Switch ACTIVE and HIDDEN; ARCHIVED is terminal; zero stock cannot be
+        ACTIVE; same status is idempotent
       operationId: status
       parameters:
       - name: id
@@ -672,7 +819,8 @@ paths:
     patch:
       tags:
       - Managed products
-      summary: Switch ACTIVE and HIDDEN; ARCHIVED is terminal; same status is idempotent
+      summary: Switch ACTIVE and HIDDEN; ARCHIVED is terminal; zero stock cannot be
+        ACTIVE; same status is idempotent
       operationId: status_1
       parameters:
       - name: id
@@ -732,6 +880,189 @@ paths:
                 $ref: "#/components/schemas/ManagedProductResponse"
       security:
       - bearerAuth: []
+  /api/v1/catalog/sellers:
+    get:
+      tags:
+      - Sellers
+      summary: Найти публичных продавцов по названию магазина
+      description: Возвращает активных продавцов по подстроке companyName без раскрытия
+        email.
+      operationId: listCatalogSellers
+      parameters:
+      - name: q
+        in: query
+        description: Поиск по названию магазина
+        schema:
+          type: string
+      - name: page
+        in: query
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - name: size
+        in: query
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: Страница продавцов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicSellerPageResponse"
+        "400":
+          description: Некорректные параметры запроса
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "503":
+          description: Auth временно недоступен
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+  /api/v1/catalog/sellers/{sellerId}:
+    get:
+      tags:
+      - Sellers
+      summary: Получить публичные данные магазина продавца
+      description: Возвращает название и описание магазина продавца по sellerId.
+      operationId: getCatalogSeller
+      parameters:
+      - name: sellerId
+        in: path
+        description: UUID аккаунта продавца
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: Профиль магазина
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicSellerResponse"
+        "400":
+          description: Некорректный UUID продавца
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "404":
+          description: Продавец не найден
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "503":
+          description: Auth временно недоступен
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+  /api/v1/catalog/sellers/{sellerId}/products:
+    get:
+      tags:
+      - Sellers
+      summary: Получить товары конкретного продавца с фильтрацией и сортировкой
+      description: "Возвращает ACTIVE товары указанного продавца в активной ветке\
+        \ категорий с поддержкой поиска, фильтров по цене/категориям и сортировки."
+      operationId: listSellerCatalogProducts
+      parameters:
+      - name: sellerId
+        in: path
+        description: UUID аккаунта продавца
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: q
+        in: query
+        description: Поиск по названию и описанию
+        schema:
+          type: string
+      - name: "f[price]"
+        in: query
+        description: "Диапазон цен min,max"
+        schema:
+          type: string
+      - name: "f[category]"
+        in: query
+        description: Slug категорий через запятую
+        schema:
+          type: string
+      - name: "f[categoryId]"
+        in: query
+        description: UUID категорий через запятую
+        schema:
+          type: string
+      - name: "f[category]!"
+        in: query
+        description: Исключить категории по slug
+        schema:
+          type: string
+      - name: "f[categoryId]!"
+        in: query
+        description: Исключить категории по UUID
+        schema:
+          type: string
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - "price,asc"
+          - "price,desc"
+          - "createdAt,asc"
+          - "createdAt,desc"
+      - name: page
+        in: query
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - name: size
+        in: query
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: Страница товаров продавца
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductPageResponse"
+        "400":
+          description: Некорректные параметры запроса или UUID
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "404":
+          description: Продавец не найден
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "503":
+          description: "PostgreSQL, Elasticsearch или Auth временно недоступны"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/v1/catalog/products:
     get:
       tags:
@@ -1045,6 +1376,11 @@ components:
             type: string
             format: uuid
           uniqueItems: true
+        stock:
+          type: integer
+          format: int32
+          description: Stock quantity; 0 sets status to HIDDEN
+          minimum: 0
         sellerId:
           type:
           - string
@@ -1054,6 +1390,7 @@ components:
       required:
       - categoryId
       - price
+      - stock
       - title
     ManagedProductResponse:
       type: object
@@ -1070,6 +1407,9 @@ components:
         price:
           type: integer
           format: int64
+        stock:
+          type: integer
+          format: int32
         categoryId:
           type: string
           format: uuid
@@ -1117,6 +1457,7 @@ components:
       - sellerDescription
       - sellerId
       - status
+      - stock
       - title
       - updatedAt
     ProductImageResponse:
@@ -1174,6 +1515,22 @@ components:
       - timestamp
       - title
       - type
+    UpdateStockRequest:
+      type: object
+      properties:
+        stock:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: Exact stock quantity
+          minimum: 0
+        delta:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: Relative adjustment delta (non-zero)
     StatusRequest:
       type: object
       properties:
@@ -1207,6 +1564,48 @@ components:
       - page
       - size
       - total
+    PublicSellerPageResponse:
+      type: object
+      description: Страница публичных продавцов
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicSellerResponse"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - items
+      - page
+      - size
+      - total
+    PublicSellerResponse:
+      type: object
+      description: Публичные данные магазина продавца
+      properties:
+        sellerId:
+          type: string
+          format: uuid
+          description: UUID аккаунта продавца
+        companyName:
+          type: string
+          description: Название магазина
+        description:
+          type:
+          - string
+          - "null"
+          description: Описание магазина или null
+      required:
+      - companyName
+      - description
+      - sellerId
     ProductPageResponse:
       type: object
       description: Страница найденных товаров
@@ -1268,6 +1667,12 @@ components:
           description: Цена в целых бонусах
           example: 1500
           minimum: 1
+        stock:
+          type: integer
+          format: int32
+          description: Остаток товара на складе
+          example: 10
+          minimum: 0
         categoryId:
           type: string
           format: uuid
@@ -1326,6 +1731,7 @@ components:
       - price
       - sellerDescription
       - sellerId
+      - stock
       - title
       - updatedAt
     CategoryResponse:

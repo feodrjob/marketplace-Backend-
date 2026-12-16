@@ -28,6 +28,7 @@ class ProductDtoMapper {
             title = product.title,
             description = product.description,
             price = product.price,
+            stock = product.stock,
             categoryId = product.categoryId,
             categoryName = product.categoryName,
             categorySlug = product.categorySlug,

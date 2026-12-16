@@ -3,6 +3,7 @@ package commerce.domain.service
 import commerce.common.enums.CartProductStatus
 import commerce.domain.model.CartItemView
 import commerce.domain.model.CartView
+import commerce.domain.model.CatalogProductSnapshot
 import commerce.domain.repository.CartRepository
 import commerce.domain.repository.CatalogProductLookup
 import commerce.exception.FieldValidationException
@@ -40,6 +41,7 @@ class CartService(
                     price = null,
                     imageMediaId = null,
                     quantity = item.quantity,
+                    availableStock = null,
                     subtotal = null,
                     productStatus = CartProductStatus.DELETED,
                     available = false,
@@ -49,13 +51,18 @@ class CartService(
                 )
             } else {
                 val selfPurchase = snapshot.sellerId == buyerId
-                val available = snapshot.available && !selfPurchase
+                val outOfStock = snapshot.stock <= 0
+                val exceedsStock = item.quantity > snapshot.stock
+                val available = snapshot.available && !selfPurchase && !outOfStock && !exceedsStock
                 val reason = when {
                     selfPurchase -> "Нельзя купить собственный товар"
-                    snapshot.available -> null
-                    snapshot.status == CartProductStatus.HIDDEN -> "Товар временно скрыт"
                     snapshot.status == CartProductStatus.ARCHIVED -> "Товар перенесён в архив"
-                    else -> "Категория товара недоступна"
+                    snapshot.status == CartProductStatus.HIDDEN && snapshot.stock == 0 -> "Товар закончился"
+                    snapshot.status == CartProductStatus.HIDDEN -> "Товар временно скрыт"
+                    !snapshot.available -> "Категория товара недоступна"
+                    outOfStock -> "Товар закончился"
+                    exceedsStock -> "Доступно только ${snapshot.stock} шт."
+                    else -> null
                 }
                 val subtotal = if (available) Math.multiplyExact(snapshot.price, item.quantity.toLong()) else null
                 CartItemView(
@@ -67,6 +74,7 @@ class CartService(
                     price = snapshot.price,
                     imageMediaId = snapshot.imageMediaId,
                     quantity = item.quantity,
+                    availableStock = snapshot.stock,
                     subtotal = subtotal,
                     productStatus = snapshot.status,
                     available = available,
@@ -95,11 +103,20 @@ class CartService(
         }
         val snapshot = catalog.validateBatch(listOf(productId))[productId]
             ?: throw ResourceNotFoundException("Товар не найден")
-        if (snapshot.sellerId == buyerId) {
-            throw FieldValidationException(mapOf("productId" to "Нельзя добавить собственный товар в корзину"))
+        requireAvailableForCart(buyerId, snapshot)
+        val existingQty = cart.findItem(buyerId, productId)?.quantity ?: 0
+        val totalRequested = try {
+            Math.addExact(existingQty, quantity)
+        } catch (_: ArithmeticException) {
+            throw FieldValidationException(mapOf("quantity" to "Доступно только ${snapshot.stock} шт."))
         }
-        if (!snapshot.available) {
-            throw FieldValidationException(mapOf("productId" to "Товар недоступен для покупки"))
+        if (totalRequested > snapshot.stock) {
+            val detail = if (existingQty > 0) {
+                "Доступно только ${snapshot.stock} шт. (в корзине уже $existingQty)"
+            } else {
+                "Доступно только ${snapshot.stock} шт."
+            }
+            throw FieldValidationException(mapOf("quantity" to detail))
         }
         cart.addOrIncrement(buyerId, productId, quantity, clock.instant())
         return getCart(buyerId)
@@ -115,6 +132,14 @@ class CartService(
             }
             return getCart(buyerId)
         }
+        cart.findItem(buyerId, productId)
+            ?: throw ResourceNotFoundException("Позиция в корзине не найдена")
+        val snapshot = catalog.validateBatch(listOf(productId))[productId]
+            ?: throw FieldValidationException(mapOf("productId" to "Товар удалён из каталога"))
+        requireAvailableForCart(buyerId, snapshot)
+        if (quantity > snapshot.stock) {
+            throw FieldValidationException(mapOf("quantity" to "Доступно только ${snapshot.stock} шт."))
+        }
         if (!cart.updateQuantity(buyerId, productId, quantity, clock.instant())) {
             throw ResourceNotFoundException("Позиция в корзине не найдена")
         }
@@ -129,5 +154,17 @@ class CartService(
 
     fun clearCart(buyerId: UUID) {
         cart.clear(buyerId)
+    }
+
+    private fun requireAvailableForCart(buyerId: UUID, snapshot: CatalogProductSnapshot) {
+        if (snapshot.sellerId == buyerId) {
+            throw FieldValidationException(mapOf("productId" to "Нельзя добавить собственный товар в корзину"))
+        }
+        if (snapshot.stock <= 0) {
+            throw FieldValidationException(mapOf("productId" to "Товара нет в наличии"))
+        }
+        if (!snapshot.available) {
+            throw FieldValidationException(mapOf("productId" to "Товар недоступен для покупки"))
+        }
     }
 }

@@ -16,6 +16,7 @@ class InvalidProductCommandException(message: String) : CatalogException(message
     companion object {
         const val TITLE = "Title is required"
         const val PRICE = "Price must be greater than zero"
+        const val STOCK = "Stock must not be negative"
         const val CATEGORY = "Category is not found"
         const val SELLER_REQUIRED = "Seller is required"
         const val SELLER = "Seller is not found"

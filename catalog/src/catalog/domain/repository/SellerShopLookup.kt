@@ -1,6 +1,7 @@
 package catalog.domain.repository
 
 import catalog.domain.model.SellerShop
+import catalog.domain.model.SellerShopPage
 import java.util.UUID
 
 /**
@@ -17,4 +18,7 @@ import java.util.UUID
  */
 interface SellerShopLookup {
     fun findBySellerId(sellerId: UUID): SellerShop?
+
+    fun searchPublic(query: String, page: Int, size: Int): SellerShopPage =
+        SellerShopPage(items = emptyList(), page = page, size = size, total = 0L)
 }

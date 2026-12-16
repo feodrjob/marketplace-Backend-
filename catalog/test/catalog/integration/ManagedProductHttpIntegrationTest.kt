@@ -39,7 +39,7 @@ class ManagedProductHttpIntegrationTest {
         jdbc.execute("TRUNCATE catalog.products, catalog.categories CASCADE")
         jdbc.update("INSERT INTO catalog.categories(id,name,slug) VALUES (?,?,?)", category, "Books", "books")
         for ((id, seller, status) in listOf(Triple(own, owner, "HIDDEN"), Triple(foreign, other, "ARCHIVED"))) {
-            jdbc.update("INSERT INTO catalog.products(id,seller_id,category_id,title,price,status,created_at) VALUES (?,?,?,?,?,?, '2026-12-01T00:00:00Z')",
+            jdbc.update("INSERT INTO catalog.products(id,seller_id,category_id,title,price,stock,status,created_at) VALUES (?,?,?,?,?,10,?, '2026-12-01T00:00:00Z')",
                 id, seller, category, "Book", 10, status)
         }
     }
@@ -176,12 +176,63 @@ class ManagedProductHttpIntegrationTest {
         assertEquals(400, call("GET", "/admin/sellers?size=101", jwt = token(role = "ROLE_ADMIN")).statusCode())
     }
 
+    @Test fun updatesStockAtomicallyAndTransitionsVisibilityAndReserves() {
+        val created = json.readTree(call("POST", "/seller/products", draft("Арбуз", stock = 0), token()).body())
+        val id = created["id"].asText()
+        assertEquals("HIDDEN", created["status"].asText())
+        assertEquals(0, created["stock"].asInt())
+        val zeroStatusResp = call("PATCH", "/seller/products/$id/status", """{"status":"ACTIVE"}""", token())
+        assertEquals(409, zeroStatusResp.statusCode())
+        assertEquals("Нельзя опубликовать товар с нулевым остатком", json.readTree(zeroStatusResp.body())["detail"].asText())
+
+        val editedToActive = json.readTree(call("PUT", "/seller/products/$id", draft("Арбуз 2", stock = 2), token()).body())
+        assertEquals(2, editedToActive["stock"].asInt())
+        assertEquals("ACTIVE", editedToActive["status"].asText())
+
+        val editedToZero = json.readTree(call("PUT", "/seller/products/$id", draft("Арбуз 0", stock = 0), token()).body())
+        assertEquals(0, editedToZero["stock"].asInt())
+        assertEquals("HIDDEN", editedToZero["status"].asText())
+
+        val stocked = json.readTree(call("PATCH", "/seller/products/$id/stock", """{"stock":100}""", token()).body())
+        assertEquals(100, stocked["stock"].asInt())
+        assertEquals("ACTIVE", stocked["status"].asText())
+
+        val replenished = json.readTree(call("PATCH", "/seller/products/$id/stock", """{"delta":50}""", token()).body())
+        assertEquals(150, replenished["stock"].asInt())
+
+        val reserveAll = http.send(
+            HttpRequest.newBuilder(URI("http://localhost:$port/internal/products/reserve-stock"))
+                .header("Content-Type", "application/json")
+                .header("X-Internal-Token", "test-internal-token")
+                .POST(HttpRequest.BodyPublishers.ofString("""{"items":[{"productId":"$id","quantity":150}]}"""))
+                .build(),
+            HttpResponse.BodyHandlers.ofString(),
+        )
+        assertEquals(200, reserveAll.statusCode(), reserveAll.body())
+        val afterSoldOut = json.readTree(call("GET", "/seller/products/$id", jwt = token()).body())
+        assertEquals(0, afterSoldOut["stock"].asInt())
+        assertEquals("HIDDEN", afterSoldOut["status"].asText())
+
+        val released = http.send(
+            HttpRequest.newBuilder(URI("http://localhost:$port/internal/products/release-stock"))
+                .header("Content-Type", "application/json")
+                .header("X-Internal-Token", "test-internal-token")
+                .POST(HttpRequest.BodyPublishers.ofString("""{"items":[{"productId":"$id","quantity":20}]}"""))
+                .build(),
+            HttpResponse.BodyHandlers.ofString(),
+        )
+        assertEquals(204, released.statusCode())
+        val afterCancel = json.readTree(call("GET", "/seller/products/$id", jwt = token()).body())
+        assertEquals(20, afterCancel["stock"].asInt())
+        assertEquals("ACTIVE", afterCancel["status"].asText())
+    }
+
     @Test fun internalValidateBatchChecksTokenAndReturnsProductsAndImages() {
         val activeId = UUID.randomUUID()
         val coverId = UUID.randomUUID()
         val secondId = UUID.randomUUID()
         jdbc.update(
-            "INSERT INTO catalog.products(id,seller_id,category_id,title,price,status,created_at) VALUES (?,?,?,?,?,'ACTIVE','2026-12-01T00:00:00Z')",
+            "INSERT INTO catalog.products(id,seller_id,category_id,title,price,stock,status,created_at) VALUES (?,?,?,?,?,10,'ACTIVE','2026-12-01T00:00:00Z')",
             activeId, owner, category, "Active Book", 350,
         )
         jdbc.update(
@@ -218,7 +269,7 @@ class ManagedProductHttpIntegrationTest {
         assertFalse(items[1]["available"].asBoolean())
     }
 
-    private fun draft(title: String, price: Long = 10) = """{"title":"$title","price":$price,"categoryId":"$category"}"""
+    private fun draft(title: String, price: Long = 10, stock: Int = 10) = """{"title":"$title","price":$price,"stock":$stock,"categoryId":"$category"}"""
 
     private fun call(method: String, path: String, body: String? = null, jwt: String? = null): HttpResponse<String> {
         val builder = HttpRequest.newBuilder(URI("http://localhost:$port/api/v1$path"))
