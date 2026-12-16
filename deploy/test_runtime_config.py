@@ -22,6 +22,7 @@ def config():
         'APP_DOMAIN': 'market.example.org', 'POSTGRES_PASSWORD': 'database-password',
         'AUTH_JWT_SECRET': 'j' * 64, 'MINIO_ROOT_PASSWORD': 'storage-password',
         'MEDIA_CATALOG_INTERNAL_TOKEN': 'm' * 64,
+        'CATALOG_COMMERCE_INTERNAL_TOKEN': 'c' * 64,
     })
 
 
@@ -31,6 +32,21 @@ def service(env, labels=None):
 
 
 class RuntimeConfigTests(unittest.TestCase):
+    def test_catalog_and_commerce_share_credentials_and_internal_token(self):
+        c = config()
+        environments = runtime.service_environments(c)
+        catalog, commerce = environments['catalog'], environments['commerce']
+        for key in ('AUTH_JWT_SECRET', 'CATALOG_COMMERCE_INTERNAL_TOKEN',
+                    'SPRING_DATASOURCE_USERNAME', 'SPRING_DATASOURCE_PASSWORD'):
+            self.assertEqual(catalog[key], commerce[key])
+        self.assertTrue(commerce['SPRING_DATASOURCE_URL'].endswith('?currentSchema=commerce,public'))
+        self.assertEqual(catalog['CATALOG_COMMERCE_BASE_URL'], 'http://commerce:8084')
+        self.assertEqual(commerce['COMMERCE_CATALOG_BASE_URL'], 'http://catalog:8083')
+        self.assertEqual(commerce['COMMERCE_CORS_ALLOWED_ORIGINS'], 'https://' + c['APP_DOMAIN'])
+        for invalid in ('', 'short'):
+            with self.assertRaisesRegex(runtime.ConfigError, 'CATALOG_COMMERCE_INTERNAL_TOKEN'):
+                runtime.validate({**c, 'CATALOG_COMMERCE_INTERNAL_TOKEN': invalid})
+
     def test_missing_secret_fails_without_exposing_other_values(self):
         values = config()
         del values['AUTH_JWT_SECRET']

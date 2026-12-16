@@ -16,7 +16,7 @@ DEFAULTS = {
     'MINIO_ROOT_USER': 'marketplacemedia', 'BACKEND_URL': 'http://auth:8081',
 }
 REQUIRED = ('APP_DOMAIN', 'POSTGRES_PASSWORD', 'AUTH_JWT_SECRET',
-            'MINIO_ROOT_PASSWORD', 'MEDIA_CATALOG_INTERNAL_TOKEN')
+            'MINIO_ROOT_PASSWORD', 'MEDIA_CATALOG_INTERNAL_TOKEN', 'CATALOG_COMMERCE_INTERNAL_TOKEN')
 KEYS = set(DEFAULTS) | set(REQUIRED)
 MEDIA_KEYS = {'MINIO_ROOT_USER', 'MINIO_ROOT_PASSWORD', 'MEDIA_CATALOG_INTERNAL_TOKEN'}
 
@@ -35,7 +35,7 @@ def validate(source):
     for key in ('POSTGRES_USER', 'POSTGRES_DB'):
         if not re.fullmatch(r'[a-zA-Z_][a-zA-Z0-9_]{0,62}', config[key]):
             raise ConfigError(f'{key}: use a PostgreSQL identifier')
-    for key in ('AUTH_JWT_SECRET', 'MEDIA_CATALOG_INTERNAL_TOKEN'):
+    for key in ('AUTH_JWT_SECRET', 'MEDIA_CATALOG_INTERNAL_TOKEN', 'CATALOG_COMMERCE_INTERNAL_TOKEN'):
         if len(config[key].encode()) < 32:
             raise ConfigError(f'{key}: at least 32 bytes are required')
     if not re.fullmatch(r'https?://[^\s]+', config['BACKEND_URL']):
@@ -104,7 +104,15 @@ def service_environments(c):
                     'SPRING_DATASOURCE_URL': database['SPRING_DATASOURCE_URL'] + '?currentSchema=catalog,public',
                     'CATALOG_AUTH_BASE_URL': 'http://auth:8081',
                     'CATALOG_MEDIA_BASE_URL': 'http://media:8082',
-                    'MEDIA_CATALOG_INTERNAL_TOKEN': c['MEDIA_CATALOG_INTERNAL_TOKEN']},
+                    'MEDIA_CATALOG_INTERNAL_TOKEN': c['MEDIA_CATALOG_INTERNAL_TOKEN'],
+                    'CATALOG_COMMERCE_BASE_URL': 'http://commerce:8084',
+                    'CATALOG_COMMERCE_INTERNAL_TOKEN': c['CATALOG_COMMERCE_INTERNAL_TOKEN']},
+        'commerce': {**database,
+                     'SPRING_DATASOURCE_URL': database['SPRING_DATASOURCE_URL'] + '?currentSchema=commerce,public',
+                     'COMMERCE_CATALOG_BASE_URL': 'http://catalog:8083',
+                     'CATALOG_COMMERCE_INTERNAL_TOKEN': c['CATALOG_COMMERCE_INTERNAL_TOKEN'],
+                     'COMMERCE_CORS_ALLOWED_ORIGINS': 'https://' + c['APP_DOMAIN'],
+                     'SERVER_FORWARD_HEADERS_STRATEGY': 'framework'},
         'minio': {'MINIO_ROOT_USER': c['MINIO_ROOT_USER'], 'MINIO_ROOT_PASSWORD': c['MINIO_ROOT_PASSWORD'],
                   'MINIO_API_CORS_ALLOW_ORIGIN': 'https://' + c['APP_DOMAIN']},
         'media': {**database, 'MEDIA_S3_ENDPOINT': 'http://minio:9000',

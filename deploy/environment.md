@@ -23,6 +23,7 @@ secrets / Environment variables. Существующие Repository Secrets/Var
 | `AUTH_JWT_SECRET` | Backend | Текущий ключ подписи JWT, минимум 32 байта |
 | `MINIO_ROOT_PASSWORD` | Backend | Текущий пароль MinIO |
 | `MEDIA_CATALOG_INTERNAL_TOKEN` | Backend | Текущий общий токен media/catalog, минимум 32 байта |
+| `CATALOG_COMMERCE_INTERNAL_TOKEN` | Backend | Общий токен catalog/commerce, минимум 32 байта; генерируется один раз |
 
 `GITHUB_TOKEN` выдаёт GitHub автоматически, вручную создавать его не нужно.
 Отдельный GHCR-токен не нужен для публичных пакетов проекта. Для приватных пакетов

@@ -21,7 +21,7 @@ jobs:
       packages: write
     strategy:
       matrix:
-        service: [auth, catalog, media, minio]
+        service: [auth, catalog, media, minio, commerce]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

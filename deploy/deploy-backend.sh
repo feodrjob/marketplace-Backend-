@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
-: "${IMAGE_OWNER:?}" "${DEPLOY_SHA:?}" "${AUTH_FINGERPRINT:?}" "${CATALOG_FINGERPRINT:?}" "${MEDIA_FINGERPRINT:?}" "${MINIO_FINGERPRINT:?}" "${MEDIA_STACK_B64:?}"
+: "${IMAGE_OWNER:?}" "${DEPLOY_SHA:?}" "${AUTH_FINGERPRINT:?}" "${CATALOG_FINGERPRINT:?}" "${MEDIA_FINGERPRINT:?}" "${MINIO_FINGERPRINT:?}" "${MEDIA_STACK_B64:?}" "${COMMERCE_FINGERPRINT:?}" "${COMMERCE_STACK_B64:?}"
 [[ "$IMAGE_OWNER" =~ ^[a-z0-9][a-z0-9-]*$ && "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]]
-for fp in "$AUTH_FINGERPRINT" "$CATALOG_FINGERPRINT" "$MEDIA_FINGERPRINT" "$MINIO_FINGERPRINT"; do [[ "$fp" =~ ^[0-9a-f]{64}$ ]]; done
+for fp in "$AUTH_FINGERPRINT" "$CATALOG_FINGERPRINT" "$MEDIA_FINGERPRINT" "$MINIO_FINGERPRINT" "$COMMERCE_FINGERPRINT"; do [[ "$fp" =~ ^[0-9a-f]{64}$ ]]; done
 cd -- "${DEPLOY_PATH:-/opt/marketplace}"
 exec 9>.frontend-deploy.lock
 flock -w 300 9
@@ -11,8 +11,10 @@ mkdir -p .backend-deploy-state
 umask 077
 runtime_helper=$(mktemp .runtime-config.XXXXXX.py)
 stack_tmp=
+commerce_stack_tmp=
 cleanup() {
   rm -f "$runtime_helper"
+  if [[ -n "$commerce_stack_tmp" ]]; then rm -f "$commerce_stack_tmp"; fi
   if [[ -n "$stack_tmp" ]]; then rm -f "$stack_tmp"; fi
 }
 trap cleanup EXIT
@@ -30,10 +32,10 @@ set +a
 : "${MINIO_ROOT_USER:?}" "${MINIO_ROOT_PASSWORD:?}" "${MEDIA_CATALOG_INTERNAL_TOKEN:?}"
 
 fingerprint_for() {
-  case "$1" in auth) echo "$AUTH_FINGERPRINT";; catalog) echo "$CATALOG_FINGERPRINT";; media) echo "$MEDIA_FINGERPRINT";; minio) echo "$MINIO_FINGERPRINT";; esac
+  case "$1" in auth) echo "$AUTH_FINGERPRINT";; catalog) echo "$CATALOG_FINGERPRINT";; media) echo "$MEDIA_FINGERPRINT";; minio) echo "$MINIO_FINGERPRINT";; commerce) echo "$COMMERCE_FINGERPRINT";; esac
 }
 changed=()
-for service in auth catalog minio media; do
+for service in auth catalog minio media commerce; do
   fingerprint=$(fingerprint_for "$service")
   state=".backend-deploy-state/$service"
   if [[ -f "$state" ]] && current=$(docker service inspect "marketplace_$service" --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' 2>/dev/null); then
@@ -92,7 +94,25 @@ if ! "$minio_exists" || ! "$media_exists"; then
   record_release media "$media_ref"
 fi
 
+# Apply only Commerce's definition, preserving all other services and their networks.
+if [[ -n "${commerce_ref:-}" ]]; then
+  export COMMERCE_IMAGE=$commerce_ref
+else
+  export COMMERCE_IMAGE=$(docker service inspect marketplace_commerce --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}')
+fi
+commerce_stack_tmp=$(mktemp .commerce-stack.XXXXXX)
+printf '%s' "$COMMERCE_STACK_B64" | base64 --decode > "$commerce_stack_tmp"
+docker stack deploy --with-registry-auth --resolve-image never --detach=false -c "$commerce_stack_tmp" marketplace
+actual=$(docker service inspect marketplace_commerce --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}')
+[[ "$actual" == "$COMMERCE_IMAGE" ]] || { echo 'marketplace_commerce: update rolled back' >&2; exit 1; }
+if ! wait_healthy marketplace_commerce; then
+  docker service rollback --detach=false marketplace_commerce || true
+  exit 1
+fi
+record_release commerce "$COMMERCE_IMAGE"
+
 for service in "${changed[@]}"; do
+  [[ "$service" == commerce ]] && continue
   # Newly created media services are already at the required release.
   if [[ "$service" == minio ]] && ! "$minio_exists"; then continue; fi
   if [[ "$service" == media ]] && ! "$media_exists"; then continue; fi
