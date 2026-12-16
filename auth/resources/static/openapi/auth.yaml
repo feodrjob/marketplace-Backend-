@@ -369,8 +369,9 @@ components:
       format: password
       writeOnly: true
       minLength: 1
+      maxLength: 72
       pattern: '\S'
-      description: Непустой пароль с хотя бы одним непробельным символом.
+      description: Непустой пароль с хотя бы одним непробельным символом, не более 72 байт в UTF-8.
     RegistrationPassword:
       allOf:
         - $ref: '#/components/schemas/Password'
@@ -383,6 +384,7 @@ components:
     CompanyName:
       type: string
       minLength: 1
+      maxLength: 72
       pattern: '\S'
       description: Название компании, содержащее хотя бы один непробельный символ.
     OptionalText:
@@ -398,6 +400,7 @@ components:
           $ref: '#/components/schemas/RegistrationPassword'
         fullName:
           $ref: '#/components/schemas/OptionalText'
+          maxLength: 255
         phone:
           $ref: '#/components/schemas/OptionalText'
     RegisterSellerRequest:
@@ -435,6 +438,7 @@ components:
       properties:
         fullName:
           $ref: '#/components/schemas/OptionalText'
+          maxLength: 255
         phone:
           $ref: '#/components/schemas/OptionalText'
     SellerProfilePatch:
@@ -448,6 +452,7 @@ components:
     AccessToken:
       type: string
       minLength: 1
+      maxLength: 72
       description: Подписанный access JWT.
     AccessTokenResponse:
       type: object
@@ -495,6 +500,7 @@ components:
           description: Единственная роль аккаунта.
         fullName:
           $ref: '#/components/schemas/OptionalText'
+          maxLength: 255
           description: ФИО покупателя.
         phone:
           $ref: '#/components/schemas/OptionalText'

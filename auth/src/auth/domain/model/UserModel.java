@@ -49,6 +49,9 @@ public final class UserModel {
         this.email = requireText(email, "email");
         this.passwordHash = requireText(passwordHash, "passwordHash");
         this.role = Objects.requireNonNull(role, "role");
+        if (fullName != null && fullName.length() > 255) {
+            throw new ValidationException("fullName", "Имя должно содержать не более 255 символов");
+        }
         this.fullName = fullName;
         this.phone = phone;
         this.companyName = companyName;
