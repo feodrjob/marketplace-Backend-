@@ -40,7 +40,6 @@ services:
       labels:
         - "traefik.enable=true"
         - "traefik.swarm.network=traefik-public"
-        - "traefik.docker.network=traefik-public"
         - "traefik.http.routers.marketplace-commerce.rule=Host(`${APP_DOMAIN:?Set APP_DOMAIN}`) && (PathPrefix(`/api/v1/cart`) || PathPrefix(`/api/v1/wallet`) || PathPrefix(`/api/v1/orders`) || PathPrefix(`/api/v1/seller/orders`) || PathPrefix(`/api/v1/admin/orders`) || PathPrefix(`/api/v1/admin/wallets`))"
         - "traefik.http.routers.marketplace-commerce.entrypoints=websecure"
         - "traefik.http.routers.marketplace-commerce.tls.certresolver=letsencrypt"

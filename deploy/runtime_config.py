@@ -171,6 +171,30 @@ def sync(config):
         print(f'{name}: runtime configuration updated')
 
 
+def verify_commerce(config):
+    domain = config['APP_DOMAIN']
+    for path in ('/api/v1/cart', '/api/v1/wallet', '/api/v1/orders'):
+        for attempt in range(12):
+            response = subprocess.run([
+                'curl', '--silent', '--show-error', '--max-time', '10',
+                '--resolve', domain + ':443:127.0.0.1',
+                '--write-out', '\n%{http_code}', 'https://' + domain + path,
+            ], capture_output=True, text=True)
+            if response.returncode == 0:
+                body, _, status = response.stdout.rpartition('\n')
+                try:
+                    problem = json.loads(body)
+                except ValueError:
+                    problem = {}
+                # Auth's fallback also returns 401: require Commerce's own response.
+                if status == '401' and isinstance(problem, dict) and problem.get('detail') == 'Access token required':
+                    break
+            if attempt == 11:
+                raise ConfigError(f'{path}: HTTPS route did not reach Commerce')
+            time.sleep(5)
+        print(f'{path}: Commerce HTTPS routing verified')
+
+
 def pack():
     config = validate(os.environ)
     payload = base64.b64encode(json.dumps(config).encode()).decode()
@@ -193,6 +217,8 @@ def main():
         stage(config, Path.cwd())
     elif sys.argv[1] == 'sync':
         sync(config)
+    elif sys.argv[1] == 'verify-commerce':
+        verify_commerce(config)
     else:
         raise ConfigError('Unknown command')
 

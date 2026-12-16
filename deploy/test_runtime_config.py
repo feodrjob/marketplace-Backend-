@@ -47,6 +47,27 @@ class RuntimeConfigTests(unittest.TestCase):
             with self.assertRaisesRegex(runtime.ConfigError, 'CATALOG_COMMERCE_INTERNAL_TOKEN'):
                 runtime.validate({**c, 'CATALOG_COMMERCE_INTERNAL_TOKEN': invalid})
 
+    def test_commerce_routing_rejects_auth_fallback_even_with_401(self):
+        fallback = json.dumps({'detail': 'Active access token required'}) + '\n401'
+        result = subprocess.CompletedProcess([], 0, fallback, '')
+        with patch.object(runtime.subprocess, 'run', return_value=result), patch.object(runtime.time, 'sleep'):
+            with self.assertRaisesRegex(runtime.ConfigError, 'did not reach Commerce'):
+                runtime.verify_commerce(config())
+
+    def test_commerce_routing_checks_all_buyer_endpoints(self):
+        response = json.dumps({'detail': 'Access token required'}) + '\n401'
+        with patch.object(runtime.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, response, '')) as command:
+            runtime.verify_commerce(config())
+        self.assertEqual(command.call_count, 3)
+        paths = [call.args[0][-1] for call in command.call_args_list]
+        self.assertEqual(paths, ['https://market.example.org/api/v1/' + p for p in ('cart', 'wallet', 'orders')])
+
+    def test_commerce_uses_only_swarm_network_labels(self):
+        stack = Path(__file__).parents[1] / 'infra' / 'commerce-stack.yml'
+        content = stack.read_text()
+        self.assertIn('traefik.swarm.network=traefik-public', content)
+        self.assertNotIn('traefik.docker.', content)
+
     def test_missing_secret_fails_without_exposing_other_values(self):
         values = config()
         del values['AUTH_JWT_SECRET']

@@ -135,3 +135,6 @@ done
 
 # Apply configuration independently of image/source fingerprints.
 python3 "$runtime_helper" sync
+
+# Container health alone does not prove that Traefik accepted the router.
+python3 "$runtime_helper" verify-commerce
