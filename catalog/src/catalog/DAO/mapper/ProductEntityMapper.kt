@@ -24,6 +24,7 @@ class ProductEntityMapper {
             description = entity.description,
             price = entity.price,
             status = entity.status,
+            stock = entity.stock,
             images = entity.images.map { toImageRef(it) },
             createdAt = checkNotNull(entity.createdAt) {
                 "У сохранённого товара отсутствует дата создания"

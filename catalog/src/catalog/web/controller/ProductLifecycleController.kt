@@ -38,7 +38,7 @@ class ProductLifecycleController(private val service: ProductCatalogService, pri
     @ApiResponse(responseCode = "200", description = "Product status", content = [Content(mediaType = "application/json", schema = Schema(implementation = ManagedProductResponse::class))])
     @PatchMapping("/seller/products/{id}/status", "/admin/products/{id}/status", consumes = ["application/json"])
     @Transactional
-    @Operation(summary = "Switch ACTIVE and HIDDEN; ARCHIVED is terminal; same status is idempotent")
+    @Operation(summary = "Switch ACTIVE and HIDDEN; ARCHIVED is terminal; zero stock cannot be ACTIVE; same status is idempotent")
     fun status(@AuthenticationPrincipal actor: CatalogActor, @PathVariable id: UUID, @RequestBody body: StatusRequest): ManagedProductResponse {
         val status = when (body.status) {
             "ACTIVE" -> ProductStatus.ACTIVE
@@ -47,6 +47,17 @@ class ProductLifecycleController(private val service: ProductCatalogService, pri
         }
         return mapper.response(service.changeStatus(actor, id, status))
     }
+
+    @ApiResponse(responseCode = "200", description = "Updated stock", content = [Content(mediaType = "application/json", schema = Schema(implementation = ManagedProductResponse::class))])
+    @ApiResponse(responseCode = "422", description = "Negative stock", content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemResponse::class))])
+    @PatchMapping("/seller/products/{id}/stock", "/admin/products/{id}/stock", consumes = ["application/json"])
+    @Transactional
+    @Operation(
+        summary = "Set exact stock or apply delta adjustment",
+        description = "Pass either stock (>= 0) or non-zero delta. Setting stock to 0 switches ACTIVE to HIDDEN; replenishing from 0 switches HIDDEN back to ACTIVE.",
+    )
+    fun stock(@AuthenticationPrincipal actor: CatalogActor, @PathVariable id: UUID, @RequestBody body: UpdateStockRequest): ManagedProductResponse =
+        mapper.response(service.changeStock(actor, id, body.stock, body.delta))
 
     @DeleteMapping("/seller/products/{id}", "/admin/products/{id}")
     @Transactional
@@ -62,4 +73,9 @@ class ProductLifecycleController(private val service: ProductCatalogService, pri
     }
 
     data class StatusRequest(@field:Schema(allowableValues = ["ACTIVE", "HIDDEN"], requiredMode = Schema.RequiredMode.REQUIRED) val status: String? = null)
+
+    data class UpdateStockRequest(
+        @field:Schema(minimum = "0", description = "Exact stock quantity") val stock: Int? = null,
+        @field:Schema(description = "Relative adjustment delta (non-zero)") val delta: Int? = null,
+    )
 }

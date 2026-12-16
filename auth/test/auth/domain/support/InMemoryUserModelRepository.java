@@ -48,4 +48,8 @@ public final class InMemoryUserModelRepository implements UserModelRepository {
     public void remove(UUID id) {
         usersById.remove(id);
     }
+
+    public java.util.List<UserModel> findAll() {
+        return java.util.List.copyOf(usersById.values());
+    }
 }

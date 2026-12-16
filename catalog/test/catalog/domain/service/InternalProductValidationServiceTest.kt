@@ -58,6 +58,7 @@ class InternalProductValidationServiceTest {
                 description = null,
                 price = 500,
                 status = ProductStatus.ACTIVE,
+                stock = 10,
                 images = listOf(
                     ProductImageRef(activeId, secondMedia, 2),
                     ProductImageRef(activeId, firstMedia, 0),
@@ -116,6 +117,7 @@ class InternalProductValidationServiceTest {
         assertEquals("Книга", first.title)
         assertEquals(500L, first.price)
         assertEquals(ProductStatus.ACTIVE, first.status)
+        assertEquals(10, first.stock)
         assertTrue(first.available)
         assertEquals(firstMedia, first.imageMediaId)
 

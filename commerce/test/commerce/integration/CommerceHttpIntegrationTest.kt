@@ -336,8 +336,8 @@ class CommerceHttpIntegrationTest {
 
     private fun defaultCatalogItems(): String = """
         {"items":[
-            {"productId":"$productA","sellerId":"$sellerA","companyName":"Shop A","title":"Item A","price":500,"status":"ACTIVE","available":true,"imageMediaId":"$mediaA"},
-            {"productId":"$productB","sellerId":"$sellerB","companyName":"Shop B","title":"Item B","price":200,"status":"ACTIVE","available":true,"imageMediaId":null}
+            {"productId":"$productA","sellerId":"$sellerA","companyName":"Shop A","title":"Item A","price":500,"stock":10,"status":"ACTIVE","available":true,"imageMediaId":"$mediaA"},
+            {"productId":"$productB","sellerId":"$sellerB","companyName":"Shop B","title":"Item B","price":200,"stock":10,"status":"ACTIVE","available":true,"imageMediaId":null}
         ]}
     """.trimIndent()
 
@@ -346,6 +346,9 @@ class CommerceHttpIntegrationTest {
 
         @Volatile
         private var catalogStatus = 200
+
+        @Volatile
+        private var reserveConflict = false
 
         @Volatile
         private var catalogItems = "{\"items\":[]}"
@@ -359,6 +362,20 @@ class CommerceHttpIntegrationTest {
                 exchange.responseHeaders.add("Content-Type", "application/json")
                 exchange.sendResponseHeaders(catalogStatus, bytes.size.toLong())
                 exchange.responseBody.use { it.write(bytes) }
+            }
+            createContext("/internal/products/reserve-stock") { exchange ->
+                assertEquals("test-internal-token", exchange.requestHeaders.getFirst("X-Internal-Token"))
+                val status = if (reserveConflict) 409 else catalogStatus
+                val body = if (reserveConflict) """{"detail":"Недостаточно товара на складе"}""" else """{"items":[]}"""
+                val bytes = body.toByteArray()
+                exchange.responseHeaders.add("Content-Type", if (reserveConflict) "application/problem+json" else "application/json")
+                exchange.sendResponseHeaders(status, bytes.size.toLong())
+                exchange.responseBody.use { it.write(bytes) }
+            }
+            createContext("/internal/products/release-stock") { exchange ->
+                assertEquals("test-internal-token", exchange.requestHeaders.getFirst("X-Internal-Token"))
+                exchange.sendResponseHeaders(if (catalogStatus == 200) 204 else catalogStatus, -1)
+                exchange.responseBody.close()
             }
             start()
         }

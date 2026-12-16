@@ -9,7 +9,9 @@ import commerce.domain.model.OrderModel
 import commerce.domain.model.OrderPage
 import commerce.domain.model.SellerOrderQuery
 import commerce.domain.model.SellerOrderStats
+import commerce.domain.model.StockChangeItem
 import commerce.domain.repository.BonusTransactionRepository
+import commerce.domain.repository.CatalogProductLookup
 import commerce.domain.repository.OrderRepository
 import commerce.domain.repository.TransactionRunner
 import commerce.domain.repository.WalletRepository
@@ -23,6 +25,7 @@ class OrderService(
     private val orders: OrderRepository,
     private val wallets: WalletRepository,
     private val transactions: BonusTransactionRepository,
+    private val catalog: CatalogProductLookup,
     private val txRunner: TransactionRunner,
     private val clock: Clock = Clock.systemUTC(),
 ) {
@@ -64,6 +67,7 @@ class OrderService(
                     createdAt = now,
                 ),
             )
+            catalog.releaseStock(order.items.map { StockChangeItem(it.productId, it.quantity) })
             updatedOrder
         }
     }

@@ -21,6 +21,7 @@ class ProductDraft(
     val price: Long,
     val categoryId: UUID,
     imageIds: List<UUID>?,
+    val stock: Int = 0,
 ) {
     val imageIds: List<UUID> = imageIds?.toList() ?: emptyList()
 }

@@ -18,9 +18,15 @@ data class CatalogProductSnapshot(
     val companyName: String?,
     val title: String,
     val price: Long,
+    val stock: Int,
     val status: CartProductStatus,
     val available: Boolean,
     val imageMediaId: UUID?,
+)
+
+data class StockChangeItem(
+    val productId: UUID,
+    val quantity: Int,
 )
 
 data class CartItemModel(
@@ -41,6 +47,7 @@ data class CartItemView(
     val price: Long?,
     val imageMediaId: UUID?,
     val quantity: Int,
+    val availableStock: Int?,
     val subtotal: Long?,
     val productStatus: CartProductStatus,
     val available: Boolean,

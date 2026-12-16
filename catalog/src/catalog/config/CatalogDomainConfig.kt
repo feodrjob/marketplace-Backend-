@@ -19,7 +19,8 @@ class CatalogDomainConfig {
         products: ProductRepository,
         categories: CategoryRepository,
         sellers: SellerShopLookup,
-    ) = InternalProductValidationService(products, categories, sellers)
+        store: catalog.domain.repository.ProductCatalogStore,
+    ) = InternalProductValidationService(products, categories, sellers, storedProducts = store)
     @Bean
     fun productCatalogService(categories: CategoryRepository, products: ProductRepository,
         store: catalog.domain.repository.ProductCatalogStore, sellers: SellerShopLookup,

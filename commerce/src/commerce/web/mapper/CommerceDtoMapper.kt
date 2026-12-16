@@ -46,6 +46,7 @@ class CommerceDtoMapper {
         price = item.price,
         imageMediaId = item.imageMediaId,
         quantity = item.quantity,
+        availableStock = item.availableStock,
         subtotal = item.subtotal,
         productStatus = item.productStatus,
         available = item.available,

@@ -34,6 +34,7 @@ class PublicProductCard(
     val title: String,
     val description: String?,
     val price: Long,
+    val stock: Int,
     val categoryId: UUID,
     val categoryName: String,
     val categorySlug: String,

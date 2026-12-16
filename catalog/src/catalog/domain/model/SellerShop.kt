@@ -37,3 +37,11 @@ class SellerShop(
         }
     }
 }
+
+/** Страница публичных продавцов для витрины и фильтрации. */
+class SellerShopPage(
+    val items: List<SellerShop>,
+    val page: Int,
+    val size: Int,
+    val total: Long,
+)

@@ -58,11 +58,13 @@ class CommerceDomainConfig {
         orders: OrderRepository,
         wallets: WalletRepository,
         transactions: BonusTransactionRepository,
+        catalog: CatalogProductLookup,
         txRunner: TransactionRunner,
     ): OrderService = OrderService(
         orders = orders,
         wallets = wallets,
         transactions = transactions,
+        catalog = catalog,
         txRunner = txRunner,
     )
 }

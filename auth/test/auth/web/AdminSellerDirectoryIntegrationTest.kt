@@ -57,6 +57,21 @@ class AdminSellerDirectoryIntegrationTest {
         for (query in listOf("q=COMPANY%202", "q=seller2%40example.org"))
             assertEquals(1, json.readTree(call(query, "ROLE_ADMIN").body())["total"].asInt())
         assertEquals(0, json.readTree(call("q=%25", "ROLE_ADMIN").body())["total"].asInt())
+
+        val publicResponse = http.send(
+            HttpRequest.newBuilder(URI("http://localhost:$port/api/v1/sellers?q=Company%202")).GET().build(),
+            HttpResponse.BodyHandlers.ofString(),
+        )
+        assertEquals(200, publicResponse.statusCode(), publicResponse.body())
+        val publicJson = json.readTree(publicResponse.body())
+        assertEquals(1, publicJson["total"].asInt())
+        assertEquals("Company 2", publicJson["items"][0]["companyName"].asText())
+        assertFalse(publicJson["items"][0].has("email"))
+        val byEmail = http.send(
+            HttpRequest.newBuilder(URI("http://localhost:$port/api/v1/sellers?q=seller2%40example.org")).GET().build(),
+            HttpResponse.BodyHandlers.ofString(),
+        )
+        assertEquals(0, json.readTree(byEmail.body())["total"].asInt())
     }
 
     private fun call(query: String, role: String? = null): HttpResponse<String> {

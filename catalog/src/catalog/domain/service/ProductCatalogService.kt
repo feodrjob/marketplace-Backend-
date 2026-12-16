@@ -17,10 +17,12 @@ import catalog.domain.repository.OrderHistoryLookup
 import catalog.domain.repository.ProductCatalogStore
 import catalog.domain.repository.ProductRepository
 import catalog.domain.repository.SellerShopLookup
+import catalog.exception.InvalidCatalogQueryException
 import catalog.exception.InvalidProductCommandException
 import catalog.exception.ManagedProductNotFoundException
 import catalog.exception.ProductAccessDeniedException
 import catalog.exception.ProductArchivedException
+import catalog.exception.ProductStockConflictException
 import java.time.Clock
 import java.time.Instant
 import java.util.UUID
@@ -79,7 +81,8 @@ class ProductCatalogService(
         val ownerId = ownerForCreate(actor, sellerId)
         val productId = UUID.randomUUID()
         val now = clock.instant()
-        val product = checked(productId, ownerId, draft, ProductStatus.ACTIVE, now, now, actor)
+        val initialStatus = if (draft.stock == 0) ProductStatus.HIDDEN else ProductStatus.ACTIVE
+        val product = checked(productId, ownerId, draft, initialStatus, now, now, actor)
         storedProducts.save(product)
         return product
     }
@@ -96,11 +99,12 @@ class ProductCatalogService(
         if (current.status == ProductStatus.ARCHIVED) {
             throw ProductArchivedException(ProductArchivedException.EDIT)
         }
+        val targetStatus = if (draft.stock == 0) ProductStatus.HIDDEN else current.status
         val product = checked(
             productId,
             current.sellerId,
             draft,
-            current.status,
+            targetStatus,
             current.createdAt,
             clock.instant(),
             actor,
@@ -112,6 +116,7 @@ class ProductCatalogService(
     /**
      * Скрывает товар или возвращает его на витрину.
      * @throws ProductArchivedException если товар уже архивный
+     * @throws ProductStockConflictException если пытаются опубликовать товар с нулевым остатком
      * @throws InvalidProductCommandException если запрошен другой статус
      * @throws ManagedProductNotFoundException если товара нет
      * @throws ProductAccessDeniedException если продавец меняет чужой товар
@@ -127,9 +132,34 @@ class ProductCatalogService(
         if (current.status == status) {
             return current
         }
+        if (status == ProductStatus.ACTIVE && current.stock <= 0) {
+            throw ProductStockConflictException("Cannot publish product with zero stock")
+        }
         val updated = copy(current, status = status, updatedAt = clock.instant())
         storedProducts.save(updated)
         return updated
+    }
+
+    /**
+     * Устанавливает точный остаток или изменяет его на величину delta.
+     * При stock = 0 активный товар автоматически переходит в HIDDEN;
+     * при пополнении с 0 до > 0 скрытый товар возвращается в ACTIVE.
+     */
+    fun changeStock(actor: CatalogActor, productId: UUID, exactStock: Int?, delta: Int?): ProductModel {
+        val current = requireManaged(actor, productId)
+        if (current.status == ProductStatus.ARCHIVED) {
+            throw ProductArchivedException()
+        }
+        if ((exactStock == null) == (delta == null)) {
+            throw InvalidCatalogQueryException("Specify either stock or delta")
+        }
+        if (exactStock != null && exactStock < 0) {
+            throw InvalidProductCommandException(InvalidProductCommandException.STOCK)
+        }
+        if (delta != null && delta == 0) {
+            throw InvalidCatalogQueryException("Stock delta must not be zero")
+        }
+        return storedProducts.updateStock(productId, exactStock, delta, clock.instant())
     }
 
     /**
@@ -193,6 +223,7 @@ class ProductCatalogService(
         requireSeller(sellerId)
         requireCategory(draft.categoryId)
         requirePrice(draft.price)
+        requireStock(draft.stock)
         requireTitle(draft.title)
         return ProductModel(
             id = productId,
@@ -202,6 +233,7 @@ class ProductCatalogService(
             description = draft.description,
             price = draft.price,
             status = status,
+            stock = draft.stock,
             images = images(productId, actor, draft.imageIds),
             createdAt = createdAt,
             updatedAt = updatedAt,
@@ -243,6 +275,12 @@ class ProductCatalogService(
         }
     }
 
+    private fun requireStock(stock: Int) {
+        if (stock < ProductModel.MIN_STOCK) {
+            throw InvalidProductCommandException(InvalidProductCommandException.STOCK)
+        }
+    }
+
     private fun requireTitle(title: String?) {
         val normalized = TextValues.trimToNull(title)
             ?: throw InvalidProductCommandException(InvalidProductCommandException.TITLE)
@@ -278,6 +316,7 @@ class ProductCatalogService(
     private fun copy(
         product: ProductModel,
         status: ProductStatus = product.status,
+        stock: Int = product.stock,
         updatedAt: Instant = product.updatedAt,
     ): ProductModel {
         return ProductModel(
@@ -288,6 +327,7 @@ class ProductCatalogService(
             description = product.description,
             price = product.price,
             status = status,
+            stock = stock,
             images = product.images,
             createdAt = product.createdAt,
             updatedAt = updatedAt,

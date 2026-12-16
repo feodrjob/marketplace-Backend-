@@ -31,6 +31,7 @@ class PublicProductMapper {
             title = product.title,
             description = product.description,
             price = product.price,
+            stock = product.stock,
             categoryId = category.id,
             categoryName = category.name,
             categorySlug = category.slug,

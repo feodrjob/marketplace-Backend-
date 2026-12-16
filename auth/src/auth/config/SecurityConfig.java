@@ -30,8 +30,8 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(restAuthenticationEntryPoint))
                 .authorizeHttpRequests(auth -> auth
-                        // Открываем только чтение публичного магазина для витрины Catalog.
-                        .requestMatchers(HttpMethod.GET, "/api/v1/sellers/*/shop").permitAll()
+                        // Открываем чтение публичных магазинов и каталога продавцов для витрины Catalog.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/sellers", "/api/v1/sellers/*/shop").permitAll()
                         .requestMatchers("/api/v1/admin/sellers").hasRole("ADMIN")
                         .requestMatchers(
                                 "/api/v1/auth/register/**",

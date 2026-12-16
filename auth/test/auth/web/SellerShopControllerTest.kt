@@ -1,7 +1,12 @@
 package auth.web
 
 import auth.config.SecurityConfig
+import auth.common.enums.Role
 import auth.domain.model.UserModel
+import auth.domain.repository.PublicSellerOption
+import auth.domain.repository.PublicSellerPage
+import auth.domain.repository.SellerDirectory
+import auth.domain.repository.SellerOptionPage
 import auth.domain.service.TokenService
 import auth.domain.service.UserService
 import auth.domain.support.AuthFixture
@@ -102,6 +107,17 @@ class SellerShopControllerTest {
             .andExpect(status().isUnauthorized)
     }
 
+    @Test
+    fun searchesPublicSellersWithoutJwtAndWithoutEmail() {
+        mockMvc.perform(get("/api/v1/sellers").param("q", "Тестовый"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.total").value(1))
+            .andExpect(jsonPath("$.items[0].sellerId").value(SELLER_ID.toString()))
+            .andExpect(jsonPath("$.items[0].companyName").value("Тестовый магазин"))
+            .andExpect(jsonPath("$.items[0].description").value("Описание магазина"))
+            .andExpect(jsonPath("$.items[0].email").doesNotExist())
+    }
+
     /**
      * Собирает HTTP-контекст без базы данных.
      */
@@ -137,10 +153,25 @@ class SellerShopControllerTest {
         @Bean
         fun mapper(): AuthDtoMapper = AuthDtoMapper()
 
+        // Предоставляет каталог публичных продавцов.
+        @Bean
+        fun sellerDirectory(fixture: AuthFixture): SellerDirectory = object : SellerDirectory {
+            override fun search(query: String, page: Int, size: Int): SellerOptionPage =
+                SellerOptionPage(emptyList(), page, size, 0L)
+
+            override fun searchPublic(query: String, page: Int, size: Int): PublicSellerPage {
+                val matched = fixture.users.findAll()
+                    .filter { it.role == Role.SELLER }
+                    .filter { query.isBlank() || (it.companyName ?: "").contains(query, ignoreCase = true) }
+                    .map { PublicSellerOption(it.id, it.companyName!!, it.description) }
+                return PublicSellerPage(matched, page, size, matched.size.toLong())
+            }
+        }
+
         // Создаёт контроллер публичного магазина.
         @Bean
-        fun controller(service: UserService, mapper: AuthDtoMapper): SellerShopController =
-            SellerShopController(service, mapper)
+        fun controller(service: UserService, mapper: AuthDtoMapper, directory: SellerDirectory): SellerShopController =
+            SellerShopController(service, mapper, directory)
 
         // Подключает обработку HTTP-ошибок.
         @Bean

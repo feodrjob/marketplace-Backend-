@@ -49,13 +49,14 @@ class InternalProductsControllerTest {
                 description = null,
                 price = 1200,
                 status = ProductStatus.ACTIVE,
+                stock = 5,
                 images = listOf(ProductImageRef(productId, mediaId, 0)),
                 createdAt = now,
                 updatedAt = now,
             ),
         )
 
-        val service = InternalProductValidationService(products, categories, shops)
+        val service = InternalProductValidationService(products, categories, shops, storedProducts = products)
         val controller = InternalProductsController(service, token)
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
             .setControllerAdvice(GlobalExceptionHandler())

@@ -43,7 +43,7 @@ class ManagedProductController(private val reader: ManagedProductReader, private
     @GetMapping("/seller/products")
     fun own(@AuthenticationPrincipal actor: CatalogActor, @Parameter(hidden = true) @RequestParam parameters: MultiValueMap<String, String>): ManagedProductPageResponse {
         val query = ManagedPageQuery.parse(parameters)
-        return mapper.page(reader.own(actor, SellerProductQuery.parse(query.filters)), query)
+        return mapper.page(reader.ownPage(actor, SellerProductQuery.parse(query.filters), query.page, query.size), query)
     }
 
     @Parameters(
@@ -59,7 +59,7 @@ class ManagedProductController(private val reader: ManagedProductReader, private
     @GetMapping("/admin/products")
     fun all(@AuthenticationPrincipal actor: CatalogActor, @Parameter(hidden = true) @RequestParam parameters: MultiValueMap<String, String>): ManagedProductPageResponse {
         val query = ManagedPageQuery.parse(parameters)
-        return mapper.page(reader.all(actor, AdminProductQuery.parse(query.filters)), query)
+        return mapper.page(reader.allPage(actor, AdminProductQuery.parse(query.filters), query.page, query.size), query)
     }
 
     @ApiResponse(responseCode = "404", description = "Product not found", content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemResponse::class))])

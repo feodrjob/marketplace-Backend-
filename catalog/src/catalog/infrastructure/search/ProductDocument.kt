@@ -44,6 +44,9 @@ data class ProductDocument(
     @Field(type = FieldType.Long)
     val price: Long,
 
+    @Field(type = FieldType.Integer)
+    val stock: Int = 0,
+
     @Field(type = FieldType.Date)
     val createdAt: Instant,
 ) {

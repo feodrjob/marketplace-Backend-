@@ -288,7 +288,8 @@ class Epic3CatalogIntegrationTest : DatabaseUnitTestConfiguration() {
         price: Long,
         categoryId: UUID,
         imageIds: List<UUID>,
-    ): ProductDraft = ProductDraft(title, description, price, categoryId, imageIds)
+        stock: Int = 10,
+    ): ProductDraft = ProductDraft(title, description, price, categoryId, imageIds, stock)
 
     private fun rejected(draft: ProductDraft): InvalidProductCommandException {
         return assertThrows(InvalidProductCommandException::class.java) {
@@ -319,14 +320,15 @@ class Epic3CatalogIntegrationTest : DatabaseUnitTestConfiguration() {
         jdbcTemplate.update(
             """
             INSERT INTO catalog.products
-                (id, seller_id, category_id, title, price, status, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                (id, seller_id, category_id, title, price, stock, status, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """.trimIndent(),
             id,
             seller,
             categoryId,
             title,
             10L,
+            10,
             status.name,
             timestamp,
             timestamp,

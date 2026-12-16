@@ -47,6 +47,8 @@ interface IdempotencyRepository {
 
 interface CatalogProductLookup {
     fun validateBatch(productIds: Collection<UUID>): Map<UUID, CatalogProductSnapshot>
+    fun reserveStock(items: List<StockChangeItem>)
+    fun releaseStock(items: List<StockChangeItem>)
 }
 
 interface TransactionRunner {

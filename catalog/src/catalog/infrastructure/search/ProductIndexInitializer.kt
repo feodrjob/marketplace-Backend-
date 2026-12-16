@@ -40,6 +40,7 @@ class ProductIndexInitializer(
                     title = product.title,
                     description = product.description,
                     price = product.price,
+                    stock = product.stock,
                     createdAt = checkNotNull(product.createdAt),
                 )
             }

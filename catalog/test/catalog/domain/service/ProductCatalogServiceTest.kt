@@ -22,6 +22,7 @@ import catalog.exception.InvalidProductCommandException
 import catalog.exception.ManagedProductNotFoundException
 import catalog.exception.ProductAccessDeniedException
 import catalog.exception.ProductArchivedException
+import catalog.exception.ProductStockConflictException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -262,13 +263,40 @@ class ProductCatalogServiceTest {
         assertEquals(ProductAccessDeniedException.FOREIGN_PRODUCT, denied.message)
     }
 
+    @Test
+    fun enforcesStockRulesAndAutoVisibilityTransitions() {
+        val zeroCreated = catalog.create(seller, draft("Арбузы 0", null, 100, booksId, emptyList(), stock = 0), null)
+        assertEquals(ProductStatus.HIDDEN, zeroCreated.status)
+        assertEquals(0, zeroCreated.stock)
+        assertThrows(ProductStockConflictException::class.java) {
+            catalog.changeStatus(seller, zeroCreated.id, ProductStatus.ACTIVE)
+        }
+
+        val replenished = catalog.changeStock(seller, zeroCreated.id, exactStock = 100, delta = null)
+        assertEquals(100, replenished.stock)
+        assertEquals(ProductStatus.ACTIVE, replenished.status)
+
+        val addedMore = catalog.changeStock(seller, zeroCreated.id, exactStock = null, delta = 50)
+        assertEquals(150, addedMore.stock)
+        assertEquals(ProductStatus.ACTIVE, addedMore.status)
+
+        val soldOut = catalog.changeStock(seller, zeroCreated.id, exactStock = 0, delta = null)
+        assertEquals(0, soldOut.stock)
+        assertEquals(ProductStatus.HIDDEN, soldOut.status)
+
+        assertThrows(InvalidProductCommandException::class.java) {
+            catalog.changeStock(seller, zeroCreated.id, exactStock = null, delta = -1)
+        }
+    }
+
     private fun draft(
         title: String?,
         description: String?,
         price: Long,
         categoryId: UUID,
         imageIds: List<UUID>,
-    ): ProductDraft = ProductDraft(title, description, price, categoryId, imageIds)
+        stock: Int = 10,
+    ): ProductDraft = ProductDraft(title, description, price, categoryId, imageIds, stock)
 
     private fun rejected(draft: ProductDraft): InvalidProductCommandException {
         return assertThrows(InvalidProductCommandException::class.java) {

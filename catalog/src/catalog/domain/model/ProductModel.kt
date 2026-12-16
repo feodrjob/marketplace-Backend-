@@ -33,6 +33,7 @@ class ProductModel(
     description: String?,
     val price: Long,
     val status: ProductStatus,
+    val stock: Int = 0,
     images: List<ProductImageRef>?,
     val createdAt: Instant,
     val updatedAt: Instant,
@@ -46,6 +47,7 @@ class ProductModel(
     companion object {
         const val TITLE_MAX_LENGTH = 255
         const val MIN_PRICE = 0L
+        const val MIN_STOCK = 0
 
         private fun requireTitle(title: String?): String {
             val normalized = TextValues.trimToNull(title)
@@ -74,6 +76,9 @@ class ProductModel(
     init {
         if (price < MIN_PRICE) {
             throw IllegalArgumentException("Price must not be negative")
+        }
+        if (stock < MIN_STOCK) {
+            throw IllegalArgumentException("Stock must not be negative")
         }
     }
 }
