@@ -28,7 +28,8 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .exceptionHandling(ex -> ex.authenticationEntryPoint(restAuthenticationEntryPoint))
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(restAuthenticationEntryPoint)
+                        .accessDeniedHandler(restAuthenticationEntryPoint))
                 .authorizeHttpRequests(auth -> auth
                         // Открываем чтение публичных магазинов и каталога продавцов для витрины Catalog.
                         .requestMatchers(HttpMethod.GET, "/api/v1/sellers", "/api/v1/sellers/*/shop").permitAll()
