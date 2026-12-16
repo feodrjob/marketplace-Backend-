@@ -6,7 +6,13 @@ import catalog.domain.service.InternalProductValidationService
 import catalog.exception.InvalidCatalogQueryException
 import catalog.exception.ProductStockConflictException
 import catalog.web.dto.error.ProblemResponse
-import io.swagger.v3.oas.annotations.Hidden
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.media.ArraySchema
+import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.responses.ApiResponse
+import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.MediaType
@@ -21,7 +27,6 @@ import java.time.Instant
 import java.util.UUID
 
 /** Служебная пакетная валидация товаров и управление резервами остатка для Commerce Service. */
-@Hidden
 @RestController
 @RequestMapping("/internal/products")
 class InternalProductsController(
@@ -33,8 +38,16 @@ class InternalProductsController(
         consumes = [MediaType.APPLICATION_JSON_VALUE],
         produces = [MediaType.APPLICATION_JSON_VALUE],
     )
+    @Operation(operationId = "validateProductsBatch", summary = "Получить данные товаров для Commerce",
+        security = [SecurityRequirement(name = "internalToken")])
+    @ApiResponse(responseCode = "200", description = "Данные товаров",
+        content = [Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = Schema(implementation = ValidateBatchResponse::class))])
+    @ApiResponse(responseCode = "400", description = "Некорректный запрос",
+        content = [Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = Schema(implementation = ProblemResponse::class))])
+    @ApiResponse(responseCode = "403", description = "Требуется межсервисный токен Catalog и Commerce",
+        content = [Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = Schema(implementation = ProblemResponse::class))])
     fun validateBatch(
-        @RequestHeader("X-Internal-Token", required = false) supplied: String?,
+        @Parameter(hidden = true) @RequestHeader("X-Internal-Token", required = false) supplied: String?,
         @RequestBody body: ValidateBatchRequest,
         request: HttpServletRequest,
     ): ResponseEntity<*> {
@@ -62,8 +75,18 @@ class InternalProductsController(
         consumes = [MediaType.APPLICATION_JSON_VALUE],
         produces = [MediaType.APPLICATION_JSON_VALUE],
     )
+    @Operation(operationId = "reserveProductStock", summary = "Зарезервировать остатки товаров",
+        security = [SecurityRequirement(name = "internalToken")])
+    @ApiResponse(responseCode = "200", description = "Остатки после резервирования",
+        content = [Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = Schema(implementation = ReserveStockResponse::class))])
+    @ApiResponse(responseCode = "400", description = "Некорректный запрос",
+        content = [Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = Schema(implementation = ProblemResponse::class))])
+    @ApiResponse(responseCode = "403", description = "Требуется межсервисный токен Catalog и Commerce",
+        content = [Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = Schema(implementation = ProblemResponse::class))])
+    @ApiResponse(responseCode = "409", description = "Недостаточно доступных остатков",
+        content = [Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = Schema(implementation = ProblemResponse::class))])
     fun reserveStock(
-        @RequestHeader("X-Internal-Token", required = false) supplied: String?,
+        @Parameter(hidden = true) @RequestHeader("X-Internal-Token", required = false) supplied: String?,
         @RequestBody body: StockAdjustmentRequest,
         request: HttpServletRequest,
     ): ResponseEntity<*> {
@@ -93,8 +116,16 @@ class InternalProductsController(
         consumes = [MediaType.APPLICATION_JSON_VALUE],
         produces = [MediaType.APPLICATION_JSON_VALUE],
     )
+    @Operation(operationId = "releaseProductStock", summary = "Вернуть зарезервированные остатки",
+        security = [SecurityRequirement(name = "internalToken")])
+    @ApiResponse(responseCode = "204", description = "Резерв снят",
+        content = [Content()])
+    @ApiResponse(responseCode = "400", description = "Некорректный запрос",
+        content = [Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = Schema(implementation = ProblemResponse::class))])
+    @ApiResponse(responseCode = "403", description = "Требуется межсервисный токен Catalog и Commerce",
+        content = [Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = Schema(implementation = ProblemResponse::class))])
     fun releaseStock(
-        @RequestHeader("X-Internal-Token", required = false) supplied: String?,
+        @Parameter(hidden = true) @RequestHeader("X-Internal-Token", required = false) supplied: String?,
         @RequestBody body: StockAdjustmentRequest,
         request: HttpServletRequest,
     ): ResponseEntity<*> {
@@ -129,7 +160,14 @@ class InternalProductsController(
         )
     }
 
-    data class ValidateBatchRequest(val productIds: List<UUID?>? = null)
+    @Schema(requiredProperties = ["productIds"])
+    data class ValidateBatchRequest(
+        @field:ArraySchema(
+            arraySchema = Schema(types = ["array"]),
+            schema = Schema(types = ["string"], format = "uuid"),
+        )
+        val productIds: List<UUID?>? = null,
+    )
 
     data class ValidateBatchResponse(val items: List<ValidatedProductResponse>)
 
@@ -145,9 +183,21 @@ class InternalProductsController(
         val imageMediaId: UUID?,
     )
 
-    data class StockAdjustmentEntry(val productId: UUID? = null, val quantity: Int? = null)
+    @Schema(requiredProperties = ["productId", "quantity"])
+    data class StockAdjustmentEntry(
+        @field:Schema(types = ["string"], format = "uuid") val productId: UUID? = null,
+        @field:Schema(types = ["integer"], minimum = "1") val quantity: Int? = null,
+    )
 
-    data class StockAdjustmentRequest(val items: List<StockAdjustmentEntry?>? = null)
+    @Schema(requiredProperties = ["items"])
+    data class StockAdjustmentRequest(
+        @field:ArraySchema(
+            arraySchema = Schema(types = ["array"]),
+            schema = Schema(implementation = StockAdjustmentEntry::class),
+            minItems = 1,
+        )
+        val items: List<StockAdjustmentEntry?>? = null,
+    )
 
     data class ReservedStockItemResponse(
         val productId: UUID,

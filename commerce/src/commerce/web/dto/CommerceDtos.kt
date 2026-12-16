@@ -10,13 +10,13 @@ import java.util.UUID
 
 @Schema(requiredProperties = ["productId", "quantity"])
 data class AddCartItemRequest(
-    val productId: UUID? = null,
-    @field:Schema(minimum = "1") val quantity: Int? = null,
+    @field:Schema(types = ["string"], format = "uuid") val productId: UUID? = null,
+    @field:Schema(minimum = "1", types = ["integer"], format = "int32") val quantity: Int? = null,
 )
 
 @Schema(requiredProperties = ["quantity"])
 data class UpdateCartItemRequest(
-    @field:Schema(minimum = "0") val quantity: Int? = null,
+    @field:Schema(minimum = "0", types = ["integer"], format = "int32") val quantity: Int? = null,
 )
 
 @Schema(
@@ -32,11 +32,11 @@ data class CartItemResponse(
     val sellerId: UUID?,
     val companyName: String?,
     val title: String?,
-    val price: Long?,
+    @field:Schema(minimum = "1") val price: Long?,
     val imageMediaId: UUID?,
-    val quantity: Int,
+    @field:Schema(minimum = "1") val quantity: Int,
     val availableStock: Int?,
-    val subtotal: Long?,
+    @field:Schema(minimum = "1") val subtotal: Long?,
     val productStatus: CartProductStatus,
     val available: Boolean,
     val unavailableReason: String?,
@@ -47,16 +47,16 @@ data class CartItemResponse(
 @Schema(requiredProperties = ["items", "totalAmount", "availableItemsCount", "unavailableItemsCount", "hasUnavailableItems"])
 data class CartResponse(
     val items: List<CartItemResponse>,
-    val totalAmount: Long,
-    val availableItemsCount: Int,
-    val unavailableItemsCount: Int,
+    @field:Schema(minimum = "0") val totalAmount: Long,
+    @field:Schema(minimum = "0") val availableItemsCount: Int,
+    @field:Schema(minimum = "0") val unavailableItemsCount: Int,
     val hasUnavailableItems: Boolean,
 )
 
 @Schema(requiredProperties = ["buyerId", "balance", "updatedAt"])
 data class WalletResponse(
     val buyerId: UUID,
-    val balance: Long,
+    @field:Schema(minimum = "0") val balance: Long,
     val updatedAt: Instant,
 )
 
@@ -75,21 +75,21 @@ data class BonusTransactionResponse(
 @Schema(requiredProperties = ["items", "page", "size", "total"])
 data class BonusTransactionPageResponse(
     val items: List<BonusTransactionResponse>,
-    val page: Int,
-    val size: Int,
-    val total: Long,
+    @field:Schema(minimum = "0") val page: Int,
+    @field:Schema(minimum = "1", maximum = "100") val size: Int,
+    @field:Schema(minimum = "0") val total: Long,
 )
 
 @Schema(requiredProperties = ["amount", "method"])
 data class SelfTopUpWalletRequest(
-    @field:Schema(minimum = "1", maximum = "50000") val amount: Long? = null,
-    val method: TopUpMethod? = null,
+    @field:Schema(minimum = "1", maximum = "50000", types = ["integer"], format = "int64") val amount: Long? = null,
+    @field:Schema(types = ["string"]) val method: TopUpMethod? = null,
 )
 
 @Schema(requiredProperties = ["amount", "reason"])
 data class TopUpWalletRequest(
-    @field:Schema(minimum = "1", maximum = "50000") val amount: Long? = null,
-    val reason: String? = null,
+    @field:Schema(minimum = "1", maximum = "50000", types = ["integer"], format = "int64") val amount: Long? = null,
+    @field:Schema(minLength = 1, types = ["string"]) val reason: String? = null,
 )
 
 @Schema(requiredProperties = ["wallet", "transaction"])
@@ -111,8 +111,8 @@ data class OrderPaymentTransaction(
 @Schema(requiredProperties = ["orders", "totalPaid", "remainingBalance", "transactions"])
 data class CheckoutResponse(
     val orders: List<OrderResponse>,
-    val totalPaid: Long,
-    val remainingBalance: Long,
+    @field:Schema(minimum = "1") val totalPaid: Long,
+    @field:Schema(minimum = "0") val remainingBalance: Long,
     val transactions: List<OrderPaymentTransaction>,
 )
 
@@ -121,10 +121,10 @@ data class OrderItemResponse(
     val id: UUID,
     val productId: UUID,
     val titleSnapshot: String,
-    val priceSnapshot: Long,
+    @field:Schema(minimum = "1") val priceSnapshot: Long,
     val imageMediaIdSnapshot: UUID?,
-    val quantity: Int,
-    val subtotal: Long,
+    @field:Schema(minimum = "1") val quantity: Int,
+    @field:Schema(minimum = "1") val subtotal: Long,
 )
 
 @Schema(
@@ -139,7 +139,7 @@ data class OrderResponse(
     val buyerId: UUID,
     val sellerId: UUID,
     val sellerNameSnapshot: String?,
-    val totalAmount: Long,
+    @field:Schema(minimum = "1") val totalAmount: Long,
     val status: OrderStatus,
     val items: List<OrderItemResponse>,
     val createdAt: Instant,
@@ -149,9 +149,9 @@ data class OrderResponse(
 @Schema(requiredProperties = ["items", "page", "size", "total"])
 data class OrderPageResponse(
     val items: List<OrderResponse>,
-    val page: Int,
-    val size: Int,
-    val total: Long,
+    @field:Schema(minimum = "0") val page: Int,
+    @field:Schema(minimum = "1", maximum = "100") val size: Int,
+    @field:Schema(minimum = "0") val total: Long,
 )
 
 enum class TargetOrderStatus {
@@ -161,12 +161,12 @@ enum class TargetOrderStatus {
 
 @Schema(requiredProperties = ["status"])
 data class UpdateOrderStatusRequest(
-    val status: TargetOrderStatus? = null,
+    @field:Schema(types = ["string"]) val status: TargetOrderStatus? = null,
 )
 
 @Schema(requiredProperties = ["completedOrders", "earnedAmount", "activeOrders"])
 data class SellerOrderStatsResponse(
-    val completedOrders: Long,
-    val earnedAmount: Long,
-    val activeOrders: Long,
+    @field:Schema(minimum = "0") val completedOrders: Long,
+    @field:Schema(minimum = "0") val earnedAmount: Long,
+    @field:Schema(minimum = "0") val activeOrders: Long,
 )

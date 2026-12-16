@@ -1,0 +1,79 @@
+openapi: 3.1.0
+info:
+  title: Т-Маркет — Commerce Service — Internal
+  description: Межсервисный контракт. Доступ только с токеном соответствующей пары
+    сервисов.
+  version: 1.0.0
+servers:
+- url: /
+  description: "Текущий origin, порт Commerce по умолчанию 8084"
+paths:
+  /internal/orders/has-product/{productId}:
+    get:
+      tags:
+      - internal-order-controller
+      summary: Проверить наличие товара в заказах
+      operationId: hasProductOrders
+      parameters:
+      - name: productId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: Признак наличия товара в заказах
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HasOrdersResponse"
+        "403":
+          description: Требуется межсервисный токен Catalog и Commerce
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+      security:
+      - internalToken: []
+components:
+  schemas:
+    HasOrdersResponse:
+      type: object
+      properties:
+        hasOrders:
+          type: boolean
+      required:
+      - hasOrders
+    ProblemResponse:
+      type: object
+      description: Ошибка в формате RFC 7807 / RFC 9457 Problem Details
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        timestamp:
+          type: string
+          format: date-time
+      required:
+      - detail
+      - instance
+      - status
+      - timestamp
+      - title
+      - type
+  securitySchemes:
+    internalToken:
+      type: apiKey
+      name: X-Internal-Token
+      in: header

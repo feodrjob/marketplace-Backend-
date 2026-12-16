@@ -1,5 +1,6 @@
 package auth.web.dto.auth;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -11,6 +12,7 @@ import lombok.Setter;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@Schema(requiredProperties = {"accessToken"})
 public class AccessTokenResponse {
 
     private String accessToken;

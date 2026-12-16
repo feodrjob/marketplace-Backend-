@@ -1,0 +1,129 @@
+openapi: 3.1.0
+info:
+  title: Marketplace Media API — Internal
+  description: Межсервисный контракт. Доступ только с токеном соответствующей пары
+    сервисов.
+  version: 1.0.0
+servers:
+- url: /
+  description: "Текущий origin, порт Media по умолчанию 8082"
+paths:
+  /internal/media/lookup:
+    post:
+      tags:
+      - internal-media-controller
+      summary: Метаданные изображений для Catalog. Неизвестные ID пропускаются.
+      operationId: lookupMedia
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LookupRequest"
+        required: true
+      responses:
+        "200":
+          description: Найденные изображения
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LookupResponse"
+        "400":
+          description: Некорректный запрос
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "403":
+          description: Требуется межсервисный токен Media и Catalog
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "503":
+          description: Сервис недоступен
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+      security:
+      - internalToken: []
+components:
+  schemas:
+    LookupRequest:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - ids
+    FileResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        ownerId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - PENDING
+          - CONFIRMED
+        contentType:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+        publicUrl:
+          type:
+          - string
+          - "null"
+      required:
+      - contentType
+      - id
+      - ownerId
+      - publicUrl
+      - sizeBytes
+      - status
+    LookupResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FileResponse"
+      required:
+      - items
+    ProblemResponse:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+      required:
+      - detail
+      - instance
+      - status
+      - timestamp
+      - title
+      - type
+  securitySchemes:
+    internalToken:
+      type: apiKey
+      name: X-Internal-Token
+      in: header

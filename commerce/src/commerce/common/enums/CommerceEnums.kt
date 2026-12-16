@@ -1,5 +1,8 @@
 package commerce.common.enums
 
+import io.swagger.v3.oas.annotations.media.Schema
+
+@Schema(enumAsRef = true)
 enum class OrderStatus {
     PAID,
     IN_PROGRESS,
@@ -7,6 +10,7 @@ enum class OrderStatus {
     CANCELLED,
 }
 
+@Schema(enumAsRef = true)
 enum class BonusOperationType {
     SELF_TOPUP,
     ADMIN_TOPUP,

@@ -8,7 +8,13 @@ import auth.exception.InvalidTokenException;
 import auth.web.dto.user.UpdateProfileRequest;
 import auth.web.dto.user.UserProfileResponse;
 import auth.web.mapper.AuthDtoMapper;
+import auth.web.dto.error.ProblemResponse;
+import auth.web.dto.error.ValidationProblemResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -33,11 +39,14 @@ public class UserController {
     private final AuthDtoMapper mapper;
 
     @GetMapping("/me")
-    @Operation(summary = "Получить собственный профиль", description = "Доступен аккаунтам BUYER, SELLER и ADMIN с действующим access JWT.")
-    @ApiResponse(responseCode = "200", description = "Текущий профиль пользователя.")
-    @ApiResponse(responseCode = "401", description = "Access JWT отсутствует или недействителен.")
+    @Operation(operationId = "getCurrentUser", summary = "Получить собственный профиль", description = "Доступен аккаунтам BUYER, SELLER и ADMIN с действующим access JWT.",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponse(responseCode = "200", description = "Текущий профиль пользователя.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = UserProfileResponse.class)))
+    @ApiResponse(responseCode = "401", description = "Access JWT отсутствует или недействителен.",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemResponse.class)))
     public ResponseEntity<UserProfileResponse> getCurrentUser(
-            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authHeader
+            @Parameter(hidden = true) @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authHeader
     ) {
         String token = extractBearerToken(authHeader);
         UserProfile profile = userService.getProfile(token);
@@ -45,13 +54,18 @@ public class UserController {
     }
 
     @PatchMapping("/me")
-    @Operation(summary = "Обновить собственный профиль", description = "BUYER может изменить fullName и phone. SELLER может изменить companyName и description. ADMIN не имеет редактируемых полей.")
-    @ApiResponse(responseCode = "200", description = "Обновлённый профиль пользователя.")
-    @ApiResponse(responseCode = "400", description = "Некорректный JSON.")
-    @ApiResponse(responseCode = "401", description = "Access JWT отсутствует или недействителен.")
-    @ApiResponse(responseCode = "422", description = "Поля недопустимы для текущей роли или содержат невалидные значения.")
+    @Operation(operationId = "updateCurrentUser", summary = "Обновить собственный профиль", description = "BUYER может изменить fullName и phone. SELLER может изменить companyName и description. ADMIN не имеет редактируемых полей.",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponse(responseCode = "200", description = "Обновлённый профиль пользователя.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = UserProfileResponse.class)))
+    @ApiResponse(responseCode = "400", description = "Некорректный JSON.",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemResponse.class)))
+    @ApiResponse(responseCode = "401", description = "Access JWT отсутствует или недействителен.",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemResponse.class)))
+    @ApiResponse(responseCode = "422", description = "Поля недопустимы для текущей роли или содержат невалидные значения.",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ValidationProblemResponse.class)))
     public ResponseEntity<UserProfileResponse> updateCurrentUser(
-            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authHeader,
+            @Parameter(hidden = true) @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authHeader,
             @RequestBody(required = false) UpdateProfileRequest request
     ) {
         String token = extractBearerToken(authHeader);

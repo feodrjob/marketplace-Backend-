@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: Marketplace Media API
-  description: US-3.1. JSON → Presigned PUT → confirm. JPEG/PNG/WEBP, 10 MiB, TTL 15 минут. Создание товаров относится к US-3.3.
+  description: "US-3.1. JSON → Presigned PUT → confirm. JPEG/PNG/WEBP, 10 MiB, TTL\
+    \ 15 минут. Создание товаров относится к US-3.3."
   version: 1.0.0
 servers:
 - url: /
-  description: Текущий origin, порт Media по умолчанию 8082
+  description: "Текущий origin, порт Media по умолчанию 8082"
 tags:
 - name: Media
   description: Изображения товаров US-3.1
@@ -24,54 +25,54 @@ paths:
           type: string
           format: uuid
       responses:
-        '200':
+        "200":
           description: CONFIRMED; повторное подтверждение возвращает тот же результат
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ConfirmResponse'
-        '401':
+                $ref: "#/components/schemas/ConfirmResponse"
+        "401":
           description: Нужен access JWT
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemResponse'
-        '403':
+                $ref: "#/components/schemas/ProblemResponse"
+        "403":
           description: Только автор или ADMIN
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemResponse'
-        '404':
+                $ref: "#/components/schemas/ProblemResponse"
+        "404":
           description: Метаданные или объект в MinIO не найдены
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemResponse'
-        '413':
+                $ref: "#/components/schemas/ProblemResponse"
+        "413":
           description: Объект больше 10 MiB
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemResponse'
-        '415':
+                $ref: "#/components/schemas/ProblemResponse"
+        "415":
           description: Тип или сигнатура файла не соответствуют изображению
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemResponse'
-        '400':
-          description: Некорректный JSON, UUID или параметры файла
+                $ref: "#/components/schemas/ProblemResponse"
+        "400":
+          description: "Некорректный JSON, UUID или параметры файла"
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemResponse'
-        '503':
+                $ref: "#/components/schemas/ProblemResponse"
+        "503":
           description: Зависимость Media недоступна
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemResponse'
+                $ref: "#/components/schemas/ProblemResponse"
       security:
       - bearerAuth: []
   /api/v1/media/upload:
@@ -84,51 +85,51 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UploadRequest'
+              $ref: "#/components/schemas/UploadRequest"
         required: true
       responses:
-        '200':
+        "200":
           description: Создан PENDING файл и ссылка загрузки
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UploadResponse'
-        '401':
+                $ref: "#/components/schemas/UploadResponse"
+        "401":
           description: Нужен access JWT
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemResponse'
-        '403':
+                $ref: "#/components/schemas/ProblemResponse"
+        "403":
           description: Нужна роль SELLER или ADMIN
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemResponse'
-        '413':
+                $ref: "#/components/schemas/ProblemResponse"
+        "413":
           description: Файл больше 10 MiB
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemResponse'
-        '415':
-          description: Разрешены JPEG, PNG, WEBP
+                $ref: "#/components/schemas/ProblemResponse"
+        "415":
+          description: "Разрешены JPEG, PNG, WEBP"
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemResponse'
-        '400':
-          description: Некорректный JSON, UUID или параметры файла
+                $ref: "#/components/schemas/ProblemResponse"
+        "400":
+          description: "Некорректный JSON, UUID или параметры файла"
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemResponse'
-        '503':
+                $ref: "#/components/schemas/ProblemResponse"
+        "503":
           description: Зависимость Media недоступна
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemResponse'
+                $ref: "#/components/schemas/ProblemResponse"
       security:
       - bearerAuth: []
   /api/v1/media/{mediaId}:
@@ -145,30 +146,30 @@ paths:
           type: string
           format: uuid
       responses:
-        '200':
+        "200":
           description: Метаданные без автора и ключа хранилища
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MediaResponse'
-        '404':
+                $ref: "#/components/schemas/MediaResponse"
+        "404":
           description: Изображение не найдено
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemResponse'
-        '400':
-          description: Некорректный JSON, UUID или параметры файла
+                $ref: "#/components/schemas/ProblemResponse"
+        "400":
+          description: "Некорректный JSON, UUID или параметры файла"
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemResponse'
-        '503':
+                $ref: "#/components/schemas/ProblemResponse"
+        "503":
           description: Зависимость Media недоступна
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemResponse'
+                $ref: "#/components/schemas/ProblemResponse"
     delete:
       tags:
       - Media
@@ -182,44 +183,44 @@ paths:
           type: string
           format: uuid
       responses:
-        '204':
+        "204":
           description: Метаданные и файл удалены
-        '401':
+        "401":
           description: Нужен access JWT
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemResponse'
-        '403':
+                $ref: "#/components/schemas/ProblemResponse"
+        "403":
           description: Только автор или ADMIN
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemResponse'
-        '404':
+                $ref: "#/components/schemas/ProblemResponse"
+        "404":
           description: Изображение не найдено
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemResponse'
-        '409':
+                $ref: "#/components/schemas/ProblemResponse"
+        "409":
           description: Изображение используется хотя бы одним товаром
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemResponse'
-        '400':
-          description: Некорректный JSON, UUID или параметры файла
+                $ref: "#/components/schemas/ProblemResponse"
+        "400":
+          description: "Некорректный JSON, UUID или параметры файла"
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemResponse'
-        '503':
+                $ref: "#/components/schemas/ProblemResponse"
+        "503":
           description: Зависимость Media недоступна
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemResponse'
+                $ref: "#/components/schemas/ProblemResponse"
       security:
       - bearerAuth: []
 components:
@@ -284,7 +285,7 @@ components:
         sizeBytes:
           type: integer
           format: int64
-          description: Точный размер файла, не более 10 MiB
+          description: "Точный размер файла, не более 10 MiB"
           exclusiveMinimum: 0
           maximum: 10485760
           minimum: 1
@@ -323,7 +324,7 @@ components:
         publicUrl:
           type:
           - string
-          - 'null'
+          - "null"
           description: null до подтверждения загрузки
         status:
           type: string
