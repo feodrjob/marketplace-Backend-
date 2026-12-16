@@ -16,4 +16,9 @@ public final class TokenClaims {
     private final Role role;
     private final TokenUse use;
     private final Instant expiresAt;
+    private final UUID sessionId;
+
+    public TokenClaims(UUID userId, String email, Role role, TokenUse use, Instant expiresAt) {
+        this(userId, email, role, use, expiresAt, null);
+    }
 }

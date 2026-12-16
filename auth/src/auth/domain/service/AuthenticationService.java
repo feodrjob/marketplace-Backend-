@@ -12,25 +12,30 @@ import auth.domain.model.TokenClaims;
 import auth.domain.model.TokenPair;
 import auth.domain.model.TokenUse;
 import auth.domain.model.UserModel;
+import auth.domain.repository.RevokedSessionRepository;
 import auth.domain.repository.UserModelRepository;
 import auth.exception.EmailAlreadyUsedException;
 import auth.exception.InvalidCredentialsException;
+import auth.exception.InvalidTokenException;
 import auth.exception.UserNotFoundException;
 import auth.exception.ValidationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Clock;
 import java.util.Objects;
+import java.util.UUID;
 
 public final class AuthenticationService {
 
     private static final String DUPLICATE_EMAIL = "User with this email is already registered";
     private static final String BAD_CREDENTIALS = "Invalid email or password";
     private static final String BLANK_COMPANY = "Company name is required";
+    private static final String INVALID_SESSION = "Session is invalid or expired";
 
     private static final String TIMING_EQUALIZER = "timing-equalizer";
 
     private final UserModelRepository users;
+    private final RevokedSessionRepository revokedSessions;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
     private final IdGenerator idGenerator;
@@ -50,9 +55,11 @@ public final class AuthenticationService {
             EmailPolicy emailPolicy,
             PasswordPolicy passwordPolicy,
             InnPolicy innPolicy,
-            UserProfileMapper profiles
+            UserProfileMapper profiles,
+            RevokedSessionRepository revokedSessions
     ) {
         this.users = Objects.requireNonNull(users, "users");
+        this.revokedSessions = Objects.requireNonNull(revokedSessions, "revokedSessions");
         this.passwordEncoder = Objects.requireNonNull(passwordEncoder, "passwordEncoder");
         this.tokenService = Objects.requireNonNull(tokenService, "tokenService");
         this.idGenerator = Objects.requireNonNull(idGenerator, "idGenerator");
@@ -122,15 +129,28 @@ public final class AuthenticationService {
     public AuthSession refresh(RefreshSessionCommand command) {
         Objects.requireNonNull(command, "command");
         TokenClaims claims = tokenService.verify(command.getRefreshToken(), TokenUse.REFRESH);
+        UUID sessionId = claims.getSessionId();
+        if (sessionId == null) {
+            throw new InvalidTokenException(INVALID_SESSION);
+        }
         UserModel user = users.findById(claims.getUserId())
-                .orElseThrow(() -> new UserNotFoundException("Session is invalid or expired"));
-        return openSession(user);
+                .orElseThrow(() -> new UserNotFoundException(INVALID_SESSION));
+        TokenPair tokens = tokenService.issue(user, sessionId);
+        // Проверяем отзыв после выпуска и до возврата пары клиенту.
+        if (revokedSessions.isRevoked(sessionId)) {
+            throw new InvalidTokenException(INVALID_SESSION);
+        }
+        return toSession(user, tokens);
     }
 
     // Выход
     public void logout(LogoutCommand command) {
         Objects.requireNonNull(command, "command");
-        tokenService.verify(command.getAccessToken(), TokenUse.ACCESS);
+        TokenClaims claims = tokenService.verify(command.getAccessToken(), TokenUse.ACCESS);
+        UUID sessionId = claims.getSessionId();
+        if (sessionId != null) {
+            revokedSessions.revoke(sessionId);
+        }
     }
 
     private void ensureEmailIsFree(String email) {
@@ -140,7 +160,10 @@ public final class AuthenticationService {
     }
 
     private AuthSession openSession(UserModel user) {
-        TokenPair tokens = tokenService.issue(user);
+        return toSession(user, tokenService.issue(user));
+    }
+
+    private AuthSession toSession(UserModel user, TokenPair tokens) {
         return new AuthSession(tokens.getAccessToken(), tokens.getRefreshToken(), profiles.toProfile(user));
     }
 }

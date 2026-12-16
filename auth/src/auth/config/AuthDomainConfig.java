@@ -2,6 +2,7 @@ package auth.config;
 
 import auth.domain.mapper.UserProfileMapper;
 import auth.domain.model.TokenSettings;
+import auth.domain.repository.RevokedSessionRepository;
 import auth.domain.repository.UserModelRepository;
 import auth.domain.service.AuthenticationService;
 import auth.domain.service.EmailPolicy;
@@ -100,7 +101,8 @@ public class AuthDomainConfig {
             EmailPolicy emailPolicy,
             PasswordPolicy passwordPolicy,
             InnPolicy innPolicy,
-            UserProfileMapper profiles
+            UserProfileMapper profiles,
+            RevokedSessionRepository revokedSessions
     ) {
         return new AuthenticationService(
                 users,
@@ -111,7 +113,8 @@ public class AuthDomainConfig {
                 emailPolicy,
                 passwordPolicy,
                 innPolicy,
-                profiles
+                profiles,
+                revokedSessions
         );
     }
 

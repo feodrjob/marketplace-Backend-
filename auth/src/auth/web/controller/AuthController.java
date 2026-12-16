@@ -92,9 +92,12 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
-    @Operation(summary = "Обновить сессию по refresh-cookie", description = "Читает cookie refreshToken и выдаёт новую пару токенов.")
+    @Operation(summary = "Обновить сессию по refresh-cookie", description = """
+            Читает cookie refreshToken и выдаёт новую пару токенов той же сессии.
+            Для refresh JWT, выпущенных до введения идентификатора сессии, требуется повторный вход.
+            """)
     @ApiResponse(responseCode = "200", description = "Выданы новый access JWT и новая refresh-cookie.")
-    @ApiResponse(responseCode = "401", description = "Cookie отсутствует, токен недействителен, истёк или аккаунт не найден.")
+    @ApiResponse(responseCode = "401", description = "Cookie отсутствует, токен недействителен, истёк, сессия завершена или аккаунт не найден.")
     public ResponseEntity<AccessTokenResponse> refresh(
             @CookieValue(name = CookieHelper.REFRESH_TOKEN_COOKIE_NAME, required = false) String refreshToken
     ) {
@@ -110,8 +113,11 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    @Operation(summary = "Выйти из сессии", description = "Проверяет access JWT и сбрасывает refresh-cookie.")
-    @ApiResponse(responseCode = "204", description = "Команда удалить refresh-cookie отправлена.")
+    @Operation(summary = "Выйти из сессии", description = """
+            Проверяет access JWT, завершает его сессию для обновления токенов и сбрасывает refresh-cookie.
+            Уже выданный access JWT действует до истечения срока.
+            """)
+    @ApiResponse(responseCode = "204", description = "Сессия завершена, команда удалить refresh-cookie отправлена.")
     @ApiResponse(responseCode = "401", description = "Access JWT отсутствует или недействителен.")
     public ResponseEntity<Void> logout(
             @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authHeader
