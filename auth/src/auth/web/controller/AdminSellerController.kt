@@ -3,6 +3,13 @@ package auth.web.controller
 import auth.domain.repository.SellerDirectory
 import auth.domain.repository.SellerOptionPage
 import auth.web.dto.error.ProblemResponse
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.enums.ParameterIn
+import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.responses.ApiResponse
+import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.*
 import org.springframework.util.MultiValueMap
@@ -25,7 +32,22 @@ fun parseSellerDirectoryQuery(parameters: MultiValueMap<String, String>): Seller
 @RequestMapping("/api/v1/admin/sellers")
 class AdminSellerController(private val directory: SellerDirectory) {
     @GetMapping
-    fun search(@RequestParam parameters: MultiValueMap<String, String>): SellerOptionPage {
+    @Operation(operationId = "searchAdminSellers", summary = "Поиск продавцов по названию магазина или email",
+        security = [SecurityRequirement(name = "bearerAuth")], parameters = [
+            Parameter(name = "q", `in` = ParameterIn.QUERY, schema = Schema(type = "string")),
+            Parameter(name = "page", `in` = ParameterIn.QUERY, schema = Schema(type = "integer", minimum = "0", defaultValue = "0")),
+            Parameter(name = "size", `in` = ParameterIn.QUERY, schema = Schema(type = "integer", minimum = "1", maximum = "100", defaultValue = "20")),
+        ])
+    @ApiResponse(responseCode = "200", description = "Страница продавцов",
+        content = [Content(mediaType = "application/json", schema = Schema(implementation = SellerOptionPage::class))])
+    @ApiResponse(responseCode = "400", description = "Некорректный запрос",
+        content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemResponse::class))])
+    @ApiResponse(responseCode = "401", description = "Требуется access JWT",
+        content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemResponse::class))])
+    @ApiResponse(responseCode = "403", description = "Требуется роль ADMIN", content = [Content()])
+    @ApiResponse(responseCode = "503", description = "Справочник недоступен",
+        content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemResponse::class))])
+    fun search(@Parameter(hidden = true) @RequestParam parameters: MultiValueMap<String, String>): SellerOptionPage {
         val parsed = parseSellerDirectoryQuery(parameters)
         return directory.search(parsed.query, parsed.page, parsed.size)
     }

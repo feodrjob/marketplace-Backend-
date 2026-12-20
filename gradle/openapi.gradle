@@ -1,0 +1,58 @@
+// The exporter runs on each service's real classpath. Neither its launcher nor H2
+// are included in bootJar. Write all results to build/ before replacing snapshots.
+def snapshots = [:]
+def generators = []
+subprojects { service ->
+    pluginManager.withPlugin('org.springframework.boot') {
+        def exporter = sourceSets.create('openApi') {
+            java.srcDir rootProject.file('gradle/openapi')
+            compileClasspath += sourceSets.main.compileClasspath
+            runtimeClasspath += sourceSets.main.runtimeClasspath
+        }
+        dependencies.add('openApiRuntimeOnly', 'com.h2database:h2')
+        def target = layout.buildDirectory.dir('openapi').get().asFile
+        def name = service.name
+        def files = [(new File(target, "${name}.yaml")): file("resources/static/openapi/${name}.yaml")]
+        if (name != 'auth') {
+            files[new File(target, "${name}-internal.yaml")] = rootProject.file("docs/openapi/internal/${name}.yaml")
+        }
+        snapshots.putAll(files)
+        generators << tasks.register('generateOpenApi', JavaExec) {
+            group = 'documentation'
+            classpath = exporter.runtimeClasspath
+            mainClass = 'OpenApiExport'
+            javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+            args service.springBoot.mainClass.get()
+            args files.keySet()
+            outputs.files(files.keySet())
+            systemProperty 'file.encoding', 'UTF-8'
+        }
+    }
+}
+
+tasks.register('exportOpenApi') {
+    group = 'documentation'
+    description = 'Regenerate public and internal OpenAPI snapshots for every service.'
+    dependsOn generators
+    doLast {
+        snapshots.each { generated, snapshot ->
+            snapshot.parentFile.mkdirs()
+            snapshot.bytes = generated.bytes
+        }
+    }
+}
+
+tasks.register('verifyOpenApi') {
+    group = 'verification'
+    description = 'Fail when a checked-in snapshot differs from the generated contract.'
+    dependsOn generators
+    doLast {
+        def content = { file -> file.getText('UTF-8').replace('\r\n', '\n') }
+        def stale = snapshots.findAll { generated, snapshot ->
+            !snapshot.isFile() || content(snapshot) != content(generated)
+        }
+        if (stale) {
+            throw new GradleException("OpenAPI snapshots differ: ${stale.values().collect { relativePath(it) }}. Run ./gradlew exportOpenApi and review the diff.")
+        }
+    }
+}

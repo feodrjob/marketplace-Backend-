@@ -154,19 +154,16 @@ email не добавлен в публичный контракт магази�
 Неверный/отсутствующий токен — 403; некорректный JSON — 400; сбой БД — 503.
 ownerId доступен только в этом закрытом контракте.
 
-`GET /internal/orders/has-product/{productId}` ожидается на Commerce:
-`X-Internal-Token: <CATALOG_COMMERCE_INTERNAL_TOKEN>`,
-ответ 200 `{ "hasOrders": true|false }`.
-Клиент реализован в Catalog, но сам Commerce пока содержит только заготовку
-приложения. Его HTTP/БД-реализация истории заказов в эти задачи не добавлялась.
-До её появления DELETE безопасно возвращает 503. Успешные ветки проверены
-с контролируемым HTTP-ответом Commerce, что отдельно отмечено в отчёте.
+`GET /internal/orders/has-product/{productId}` в Commerce требует заголовок
+`X-Internal-Token: <CATALOG_COMMERCE_INTERNAL_TOKEN>` и возвращает 200
+с телом `{ "hasOrders": true|false }`. Если Commerce недоступен, Catalog
+возвращает 503 и сохраняет товар.
 
 Catalog: CATALOG_AUTH_BASE_URL, CATALOG_MEDIA_BASE_URL,
 CATALOG_COMMERCE_BASE_URL, MEDIA_CATALOG_INTERNAL_TOKEN,
 CATALOG_COMMERCE_INTERNAL_TOKEN. AUTH_JWT_SECRET должен совпадать у Auth,
 Catalog и Media. Таймауты клиентов Media/Commerce: 2 секунды соединение,
 3 секунды чтение. Внутренние маршруты не публикуются через Traefik и не входят
-в публичный OpenAPI.
+в публичный OpenAPI. [Внутренние контракты](openapi.md) экспортируются отдельно.
 
 Результаты проверок: [US-3 API verification](us-3-api-verification.md).

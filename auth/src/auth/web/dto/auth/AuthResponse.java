@@ -1,5 +1,6 @@
 package auth.web.dto.auth;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import auth.web.dto.user.UserProfileResponse;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -12,6 +13,7 @@ import lombok.Setter;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@Schema(requiredProperties = {"accessToken", "user"})
 public class AuthResponse {
 
     private String accessToken;

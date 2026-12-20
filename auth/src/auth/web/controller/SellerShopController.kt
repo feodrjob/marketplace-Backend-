@@ -5,7 +5,10 @@ import auth.domain.repository.SellerDirectory
 import auth.domain.service.UserService
 import auth.web.dto.user.SellerShopResponse
 import auth.web.mapper.AuthDtoMapper
+import auth.web.dto.error.ProblemResponse
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.util.MultiValueMap
@@ -39,10 +42,13 @@ class SellerShopController(
 
     // Возвращает публичные данные магазина.
     @GetMapping("/{sellerId}/shop")
-    @Operation(summary = "Получить публичные данные магазина")
-    @ApiResponse(responseCode = "200", description = "Магазин найден")
-    @ApiResponse(responseCode = "400", description = "Некорректный UUID")
-    @ApiResponse(responseCode = "404", description = "Магазин не найден")
+    @Operation(operationId = "getSellerShop", summary = "Получить публичные данные магазина")
+    @ApiResponse(responseCode = "200", description = "Магазин найден",
+        content = [Content(mediaType = "application/json", schema = Schema(implementation = SellerShopResponse::class))])
+    @ApiResponse(responseCode = "400", description = "Некорректный UUID",
+        content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemResponse::class))])
+    @ApiResponse(responseCode = "404", description = "Магазин не найден",
+        content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemResponse::class))])
     fun getShop(
         @PathVariable(name = "sellerId") sellerId: UUID,
     ): SellerShopResponse {

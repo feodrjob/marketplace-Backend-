@@ -1,0 +1,322 @@
+openapi: 3.1.0
+info:
+  title: Т-Маркет — Catalog Service — Internal
+  description: Межсервисный контракт. Доступ только с токеном соответствующей пары
+    сервисов.
+  version: 1.0.0
+servers:
+- url: /
+  description: "Текущий origin, порт Catalog по умолчанию 8083"
+paths:
+  /internal/products/validate-batch:
+    post:
+      tags:
+      - internal-products-controller
+      summary: Получить данные товаров для Commerce
+      operationId: validateProductsBatch
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ValidateBatchRequest"
+        required: true
+      responses:
+        "200":
+          description: Данные товаров
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidateBatchResponse"
+        "400":
+          description: Некорректный запрос
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "403":
+          description: Требуется межсервисный токен Catalog и Commerce
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+      security:
+      - internalToken: []
+  /internal/products/reserve-stock:
+    post:
+      tags:
+      - internal-products-controller
+      summary: Зарезервировать остатки товаров
+      operationId: reserveProductStock
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockAdjustmentRequest"
+        required: true
+      responses:
+        "200":
+          description: Остатки после резервирования
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReserveStockResponse"
+        "400":
+          description: Некорректный запрос
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "403":
+          description: Требуется межсервисный токен Catalog и Commerce
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "409":
+          description: Недостаточно доступных остатков
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+      security:
+      - internalToken: []
+  /internal/products/release-stock:
+    post:
+      tags:
+      - internal-products-controller
+      summary: Вернуть зарезервированные остатки
+      operationId: releaseProductStock
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockAdjustmentRequest"
+        required: true
+      responses:
+        "204":
+          description: Резерв снят
+        "400":
+          description: Некорректный запрос
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "403":
+          description: Требуется межсервисный токен Catalog и Commerce
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+      security:
+      - internalToken: []
+  /internal/media/{mediaId}/usage:
+    get:
+      tags:
+      - media-usage-controller
+      summary: Проверить привязку файла к товару в любом статусе.
+      operationId: getMediaUsage
+      parameters:
+      - name: mediaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: Признак использования файла
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsageResponse"
+        "400":
+          description: Некорректный запрос
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "403":
+          description: Требуется межсервисный токен Media и Catalog
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+        "503":
+          description: Сервис недоступен
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+      security:
+      - internalToken: []
+components:
+  schemas:
+    ValidateBatchRequest:
+      type: object
+      properties:
+        productIds:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+            format: uuid
+      required:
+      - productIds
+    ValidateBatchResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ValidatedProductResponse"
+      required:
+      - items
+    ValidatedProductResponse:
+      type: object
+      properties:
+        productId:
+          type: string
+          format: uuid
+        sellerId:
+          type: string
+          format: uuid
+        companyName:
+          type:
+          - string
+          - "null"
+        title:
+          type: string
+        price:
+          type: integer
+          format: int64
+        stock:
+          type: integer
+          format: int32
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - HIDDEN
+          - ARCHIVED
+        available:
+          type: boolean
+        imageMediaId:
+          type:
+          - string
+          - "null"
+          format: uuid
+      required:
+      - available
+      - price
+      - productId
+      - sellerId
+      - status
+      - stock
+      - title
+    ProblemResponse:
+      type: object
+      description: Ошибка в формате Problem Details
+      properties:
+        type:
+          type: string
+          description: Идентификатор типа ошибки
+          example: about:blank
+        title:
+          type: string
+          description: Краткое название HTTP ошибки
+          example: Bad Request
+        status:
+          type: integer
+          format: int32
+          description: HTTP код ошибки
+          example: 400
+        detail:
+          type: string
+          description: Описание причины ошибки
+          example: Price minimum is greater than maximum
+        instance:
+          type: string
+          description: Путь запроса без query string
+          example: /api/v1/catalog/products
+        timestamp:
+          type: string
+          format: date-time
+          description: Время формирования ошибки в формате ISO 8601
+          example: 2026-11-27T00:00:00Z
+      required:
+      - detail
+      - instance
+      - status
+      - timestamp
+      - title
+      - type
+    StockAdjustmentEntry:
+      type: object
+      properties:
+        productId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        quantity:
+          type:
+          - integer
+          - "null"
+          format: int32
+          minimum: 1
+      required:
+      - productId
+      - quantity
+    StockAdjustmentRequest:
+      type: object
+      properties:
+        items:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/StockAdjustmentEntry"
+          minItems: 1
+      required:
+      - items
+    ReserveStockResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReservedStockItemResponse"
+      required:
+      - items
+    ReservedStockItemResponse:
+      type: object
+      properties:
+        productId:
+          type: string
+          format: uuid
+        remainingStock:
+          type: integer
+          format: int32
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - HIDDEN
+          - ARCHIVED
+      required:
+      - productId
+      - remainingStock
+      - status
+    UsageResponse:
+      type: object
+      properties:
+        inUse:
+          type: boolean
+      required:
+      - inUse
+  securitySchemes:
+    internalToken:
+      type: apiKey
+      name: X-Internal-Token
+      in: header

@@ -98,6 +98,7 @@ services:
       - "${COMMERCE_BIND:-127.0.0.1}:${COMMERCE_PORT:-8084}:8084"
     environment:
       AUTH_JWT_SECRET: "${AUTH_JWT_SECRET:-marketplace-auth-default-secret-key-for-development-32bytes!}"
+      COMMERCE_CORS_ALLOWED_ORIGINS: "${COMMERCE_CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3000}"
       COMMERCE_CATALOG_BASE_URL: http://catalog:8083
       CATALOG_COMMERCE_INTERNAL_TOKEN: "${CATALOG_COMMERCE_INTERNAL_TOKEN:-}"
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/marketplace?currentSchema=commerce,public
