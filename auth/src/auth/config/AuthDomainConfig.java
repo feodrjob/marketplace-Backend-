@@ -3,6 +3,8 @@ package auth.config;
 import auth.domain.mapper.UserProfileMapper;
 import auth.domain.model.TokenSettings;
 import auth.domain.repository.UserModelRepository;
+import auth.domain.repository.UserRestrictionRepository;
+import org.springframework.beans.factory.ObjectProvider;
 import auth.domain.service.AuthenticationService;
 import auth.domain.service.EmailPolicy;
 import auth.domain.service.IdGenerator;
@@ -100,7 +102,8 @@ public class AuthDomainConfig {
             EmailPolicy emailPolicy,
             PasswordPolicy passwordPolicy,
             InnPolicy innPolicy,
-            UserProfileMapper profiles
+            UserProfileMapper profiles,
+            ObjectProvider<UserRestrictionRepository> restrictions
     ) {
         return new AuthenticationService(
                 users,
@@ -111,7 +114,8 @@ public class AuthDomainConfig {
                 emailPolicy,
                 passwordPolicy,
                 innPolicy,
-                profiles
+                profiles,
+                restrictions.getIfAvailable()
         );
     }
 

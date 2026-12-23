@@ -1,6 +1,7 @@
 package auth.domain.model;
 
 import auth.common.enums.Role;
+import auth.common.enums.ThemePreference;
 import auth.exception.ProfileUpdateNotAllowedException;
 import auth.exception.ValidationException;
 import lombok.EqualsAndHashCode;
@@ -28,6 +29,7 @@ public final class UserModel {
     private final String inn;
     private final String description;
     private final String department;
+    private final ThemePreference theme;
     private final Instant createdAt;
     private final Instant updatedAt;
 
@@ -42,6 +44,7 @@ public final class UserModel {
             String inn,
             String description,
             String department,
+            ThemePreference theme,
             Instant createdAt,
             Instant updatedAt
     ) {
@@ -55,6 +58,7 @@ public final class UserModel {
         this.inn = inn;
         this.description = description;
         this.department = department;
+        this.theme = theme == null ? ThemePreference.SYSTEM : theme;
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
         this.updatedAt = Objects.requireNonNull(updatedAt, "updatedAt");
         checkRoleFields();
@@ -79,6 +83,7 @@ public final class UserModel {
                 null,
                 null,
                 null,
+                ThemePreference.SYSTEM,
                 now,
                 now
         );
@@ -104,6 +109,7 @@ public final class UserModel {
                 inn,
                 description,
                 null,
+                ThemePreference.SYSTEM,
                 now,
                 now
         );
@@ -124,6 +130,24 @@ public final class UserModel {
             Instant createdAt,
             Instant updatedAt
     ) {
+        return restore(id, email, passwordHash, role, fullName, phone, companyName, inn, description, department, ThemePreference.SYSTEM, createdAt, updatedAt);
+    }
+
+    public static UserModel restore(
+            UUID id,
+            String email,
+            String passwordHash,
+            Role role,
+            String fullName,
+            String phone,
+            String companyName,
+            String inn,
+            String description,
+            String department,
+            ThemePreference theme,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
         return new UserModel(
                 id,
                 email,
@@ -135,6 +159,7 @@ public final class UserModel {
                 inn,
                 description,
                 department,
+                theme,
                 createdAt,
                 updatedAt
         );
@@ -146,7 +171,7 @@ public final class UserModel {
         return switch (role) {
             case BUYER -> applyBuyer(patch, now);
             case SELLER -> applySeller(patch, now);
-            case ADMIN -> applyAdmin(patch);
+            case ADMIN -> applyAdmin(patch, now);
         };
     }
 
@@ -165,10 +190,11 @@ public final class UserModel {
         rejectIfAny(rejected);
         String newName = patch.isFullNameSpecified() ? TextValues.trimToNull(patch.getFullName()) : fullName;
         String newPhone = patch.isPhoneSpecified() ? TextValues.trimToNull(patch.getPhone()) : phone;
-        if (Objects.equals(newName, fullName) && Objects.equals(newPhone, phone)) {
+        ThemePreference newTheme = resolveTheme(patch);
+        if (Objects.equals(newName, fullName) && Objects.equals(newPhone, phone) && Objects.equals(newTheme, theme)) {
             return this;
         }
-        return copy(newName, newPhone, companyName, inn, description, now);
+        return copy(newName, newPhone, companyName, inn, description, newTheme, now);
     }
 
     private UserModel applySeller(ProfilePatch patch, Instant now) {
@@ -198,13 +224,14 @@ public final class UserModel {
         if (patch.isDescriptionSpecified()) {
             newDescription = TextValues.trimToNull(patch.getDescription());
         }
-        if (Objects.equals(newCompany, companyName) && Objects.equals(newDescription, description)) {
+        ThemePreference newTheme = resolveTheme(patch);
+        if (Objects.equals(newCompany, companyName) && Objects.equals(newDescription, description) && Objects.equals(newTheme, theme)) {
             return this;
         }
-        return copy(fullName, phone, newCompany, inn, newDescription, now);
+        return copy(fullName, phone, newCompany, inn, newDescription, newTheme, now);
     }
 
-    private UserModel applyAdmin(ProfilePatch patch) {
+    private UserModel applyAdmin(ProfilePatch patch, Instant now) {
         String adminLocked = "Admin profile cannot be changed through this scenario";
         Map<String, String> rejected = new LinkedHashMap<>();
         if (patch.isFullNameSpecified()) {
@@ -223,7 +250,21 @@ public final class UserModel {
             rejected.put("inn", adminLocked);
         }
         rejectIfAny(rejected);
-        return this;
+        ThemePreference newTheme = resolveTheme(patch);
+        if (Objects.equals(newTheme, theme)) {
+            return this;
+        }
+        return copy(fullName, phone, companyName, inn, description, newTheme, now);
+    }
+
+    private ThemePreference resolveTheme(ProfilePatch patch) {
+        if (!patch.isThemeSpecified()) {
+            return theme;
+        }
+        if (patch.getTheme() == null) {
+            throw new ValidationException("theme", "Theme must be LIGHT, DARK or SYSTEM");
+        }
+        return patch.getTheme();
     }
 
     private UserModel copy(
@@ -232,6 +273,7 @@ public final class UserModel {
             String newCompanyName,
             String newInn,
             String newDescription,
+            ThemePreference newTheme,
             Instant now
     ) {
         return new UserModel(
@@ -245,6 +287,7 @@ public final class UserModel {
                 newInn,
                 newDescription,
                 department,
+                newTheme,
                 createdAt,
                 now
         );

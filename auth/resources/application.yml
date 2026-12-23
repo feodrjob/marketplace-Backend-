@@ -21,3 +21,7 @@ spring:
       hibernate:
         default_schema: auth
     open-in-view: false
+
+auth:
+  catalog:
+    internal-token: ${AUTH_INTERNAL_TOKEN:}

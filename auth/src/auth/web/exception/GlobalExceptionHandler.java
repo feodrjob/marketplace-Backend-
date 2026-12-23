@@ -1,11 +1,13 @@
 package auth.web.exception;
 
+import auth.exception.AccountBannedException;
 import auth.exception.EmailAlreadyUsedException;
 import auth.exception.FieldValidationException;
 import auth.exception.InvalidCredentialsException;
 import auth.exception.InvalidTokenException;
 import auth.exception.UserNotFoundException;
 import auth.exception.SellerShopNotFoundException;
+import auth.web.dto.error.AccountBannedProblemResponse;
 import auth.web.dto.error.ProblemResponse;
 import auth.web.dto.error.ValidationProblemResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -48,6 +50,28 @@ public class GlobalExceptionHandler {
             HttpServletRequest request
     ) {
         return unprocessable(exception.getDetails(), request);
+    }
+
+    @ExceptionHandler(AccountBannedException.class)
+    public ResponseEntity<AccountBannedProblemResponse> handleAccountBanned(
+            AccountBannedException exception,
+            HttpServletRequest request
+    ) {
+        AccountBannedProblemResponse body = new AccountBannedProblemResponse(
+                "AccountBanned",
+                "Forbidden",
+                HttpStatus.FORBIDDEN.value(),
+                exception.getMessage(),
+                exception.getReason(),
+                exception.getBannedAt(),
+                exception.getExpiresAt(),
+                request.getRequestURI(),
+                Instant.now()
+        );
+        return ResponseEntity
+                .status(HttpStatus.FORBIDDEN)
+                .contentType(PROBLEM_JSON)
+                .body(body);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

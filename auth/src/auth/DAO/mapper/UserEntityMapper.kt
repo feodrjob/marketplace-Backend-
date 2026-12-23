@@ -1,6 +1,7 @@
 package auth.DAO.mapper
 
 import auth.common.enums.Role
+import auth.common.enums.ThemePreference
 import auth.domain.model.UserModel
 import auth.infrastructure.persistence.entity.UserEntity
 import org.springframework.stereotype.Component
@@ -40,6 +41,7 @@ class UserEntityMapper {
             seller?.inn,
             seller?.description,
             entity.department,
+            entity.theme ?: ThemePreference.SYSTEM,
             checkNotNull(entity.createdAt) {
                 "У сохраненного пользователя отсутствует дата создания "
             },
@@ -60,6 +62,7 @@ class UserEntityMapper {
         entity.passwordHash = user.passwordHash
         entity.role = user.role
         entity.department = user.department
+        entity.theme = user.theme ?: ThemePreference.SYSTEM
 
         when (user.role) {
             Role.BUYER -> {
@@ -115,6 +118,7 @@ class UserEntityMapper {
             Role.ADMIN -> Unit
         }
 
+        entity.theme = user.theme ?: ThemePreference.SYSTEM
         entity.updatedAt = user.updatedAt
     }
 }

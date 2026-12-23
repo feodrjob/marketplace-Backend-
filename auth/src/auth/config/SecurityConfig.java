@@ -32,7 +32,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Открываем чтение публичных магазинов и каталога продавцов для витрины Catalog.
                         .requestMatchers(HttpMethod.GET, "/api/v1/sellers", "/api/v1/sellers/*/shop").permitAll()
-                        .requestMatchers("/api/v1/admin/sellers").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/internal/**").permitAll()
                         .requestMatchers(
                                 "/api/v1/auth/register/**",
                                 "/api/v1/auth/login",

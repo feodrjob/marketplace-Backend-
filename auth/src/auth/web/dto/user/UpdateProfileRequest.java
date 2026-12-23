@@ -1,5 +1,6 @@
 package auth.web.dto.user;
 
+import auth.common.enums.ThemePreference;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -33,6 +34,10 @@ public class UpdateProfileRequest {
     @JsonIgnore
     private boolean innSpecified;
 
+    private ThemePreference theme;
+    @JsonIgnore
+    private boolean themeSpecified;
+
     @JsonProperty("fullName")
     public void setFullName(String fullName) {
         this.fullName = fullName;
@@ -61,5 +66,11 @@ public class UpdateProfileRequest {
     public void setInn(String inn) {
         this.inn = inn;
         this.innSpecified = true;
+    }
+
+    @JsonProperty("theme")
+    public void setTheme(ThemePreference theme) {
+        this.theme = theme;
+        this.themeSpecified = true;
     }
 }

@@ -19,6 +19,7 @@ public final class UserProfileMapper {
                 user.getInn(),
                 user.getDescription(),
                 user.getDepartment(),
+                user.getTheme(),
                 user.getCreatedAt(),
                 user.getUpdatedAt()
         );
