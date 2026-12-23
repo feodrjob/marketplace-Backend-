@@ -22,8 +22,10 @@ class InternalMediaController(
     private val files: MediaRepository,
     @param:Value("\${media.catalog.internal-token:}") private val token: String,
     @param:Value("\${media.imgproxy.base-url:}") private val imgproxyBaseUrl: String = "",
+    @param:Value("\${media.storage.endpoint:}") private val internalEndpoint: String = "",
+    @param:Value("\${media.storage.public-endpoint:}") private val publicEndpoint: String = "",
 ) {
-    private val variantBuilder = MediaVariantBuilder(imgproxyBaseUrl)
+    private val variantBuilder = MediaVariantBuilder(imgproxyBaseUrl, internalEndpoint, publicEndpoint)
 
     @PostMapping("/lookup")
     fun lookup(

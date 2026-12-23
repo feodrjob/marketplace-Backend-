@@ -3,6 +3,7 @@ package catalog.web.controller
 import catalog.domain.model.CatalogActor
 import catalog.exception.InvalidCatalogQueryException
 import catalog.exception.ProductNotFoundException
+import catalog.infrastructure.media.CatalogMediaEnricher
 import catalog.web.dto.ProductImageResponse
 import catalog.web.dto.ProductMediaItem
 import catalog.web.security.principalAccountId
@@ -25,6 +26,7 @@ import java.util.UUID
 @RequestMapping("/api/v1/favorites", produces = [MediaType.APPLICATION_JSON_VALUE])
 class FavoritesController(
     private val jdbc: JdbcTemplate,
+    private val mediaEnricher: CatalogMediaEnricher,
 ) {
     @GetMapping
     @Operation(operationId = "listFavorites", summary = "Список избранных товаров текущего пользователя")
@@ -79,18 +81,23 @@ class FavoritesController(
         val withMedia = if (items.isEmpty()) items else {
             val productIds = items.map { it.id }
             val placeholders = productIds.joinToString(",") { "?" }
-            val mediaByProduct = mutableMapOf<UUID, MutableList<ProductMediaItem>>()
+            val mediaByProduct = mutableMapOf<UUID, MutableList<Pair<UUID, Int>>>()
+            val allMediaIds = mutableListOf<UUID>()
             jdbc.query(
                 "SELECT product_id, media_id, sort_order FROM catalog.product_images WHERE product_id IN ($placeholders) ORDER BY sort_order ASC",
                 { rs ->
                     val pid = rs.getObject("product_id", UUID::class.java)
-                    mediaByProduct.computeIfAbsent(pid) { mutableListOf() }
-                        .add(ProductMediaItem(rs.getObject("media_id", UUID::class.java), rs.getInt("sort_order")))
+                    val mid = rs.getObject("media_id", UUID::class.java)
+                    allMediaIds.add(mid)
+                    mediaByProduct.computeIfAbsent(pid) { mutableListOf() }.add(mid to rs.getInt("sort_order"))
                 },
                 *productIds.toTypedArray(),
             )
+            val infoById = mediaEnricher.lookup(allMediaIds)
             items.map { item ->
-                val media = mediaByProduct[item.id].orEmpty()
+                val media = mediaByProduct[item.id].orEmpty().map { (mid, order) ->
+                    mediaEnricher.toMediaItem(mid, order, infoById[mid])
+                }
                 item.copy(media = media, images = media.map { ProductImageResponse(it.mediaId, it.sortOrder) })
             }
         }

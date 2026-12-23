@@ -4,6 +4,8 @@ import catalog.domain.model.CatalogActor
 import catalog.exception.InvalidCatalogQueryException
 import catalog.exception.ProductNotFoundException
 import catalog.infrastructure.auth.AuthRestrictionsClient
+import catalog.infrastructure.media.CatalogMediaEnricher
+import catalog.web.dto.ProductMediaItem
 import catalog.web.dto.error.ProblemResponse
 import catalog.web.security.principalAccountId
 import catalog.web.security.principalIsAdmin
@@ -28,6 +30,7 @@ import java.util.UUID
 class ReviewsController(
     private val jdbc: JdbcTemplate,
     private val authRestrictions: AuthRestrictionsClient,
+    private val mediaEnricher: CatalogMediaEnricher,
 ) {
     @GetMapping("/catalog/products/{id}/reviews")
     @Operation(operationId = "listProductReviews", summary = "Список отзывов к товару")
@@ -342,17 +345,26 @@ class ReviewsController(
         if (reviews.isEmpty()) return reviews
         val ids = reviews.map { it.id }
         val placeholders = ids.joinToString(",") { "?" }
-        val grouped = mutableMapOf<UUID, MutableList<ReviewMediaRef>>()
+        val grouped = mutableMapOf<UUID, MutableList<Pair<UUID, Int>>>()
+        val allMediaIds = mutableListOf<UUID>()
         jdbc.query(
             "SELECT review_id, media_id, sort_order FROM catalog.review_media WHERE review_id IN ($placeholders) ORDER BY sort_order ASC",
             { rs ->
                 val reviewId = rs.getObject("review_id", UUID::class.java)
-                grouped.computeIfAbsent(reviewId) { mutableListOf() }
-                    .add(ReviewMediaRef(rs.getObject("media_id", UUID::class.java), rs.getInt("sort_order")))
+                val mediaId = rs.getObject("media_id", UUID::class.java)
+                allMediaIds.add(mediaId)
+                grouped.computeIfAbsent(reviewId) { mutableListOf() }.add(mediaId to rs.getInt("sort_order"))
             },
             *ids.toTypedArray(),
         )
-        return reviews.map { it.copy(media = grouped[it.id].orEmpty()) }
+        val infoById = mediaEnricher.lookup(allMediaIds)
+        return reviews.map { review ->
+            review.copy(
+                media = grouped[review.id].orEmpty().map { (mid, order) ->
+                    mediaEnricher.toMediaItem(mid, order, infoById[mid])
+                },
+            )
+        }
     }
 
     private fun problem(status: HttpStatus, title: String, detail: String, request: HttpServletRequest): ResponseEntity<ProblemResponse> =
@@ -375,7 +387,7 @@ class ReviewsController(
         val authorName: String?,
         val rating: Int,
         val bodyMarkdown: String?,
-        val media: List<ReviewMediaRef>,
+        val media: List<ProductMediaItem>,
         val status: String,
         val createdAt: Instant,
         val updatedAt: Instant,

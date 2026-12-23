@@ -29,8 +29,11 @@ import java.util.concurrent.TimeUnit
 @Configuration
 class MediaDomainConfig {
     @Bean
-    fun mediaVariantBuilder(@Value("\${media.imgproxy.base-url:}") imgproxyBaseUrl: String): MediaVariantBuilder =
-        MediaVariantBuilder(imgproxyBaseUrl)
+    fun mediaVariantBuilder(
+        @Value("\${media.imgproxy.base-url:}") imgproxyBaseUrl: String,
+        @Value("\${media.storage.endpoint:}") internalEndpoint: String,
+        @Value("\${media.storage.public-endpoint:}") publicEndpoint: String,
+    ): MediaVariantBuilder = MediaVariantBuilder(imgproxyBaseUrl, internalEndpoint, publicEndpoint)
 
     @Bean(destroyMethod = "shutdown")
     fun mediaTranscodeExecutor(): ExecutorService = Executors.newFixedThreadPool(2)
