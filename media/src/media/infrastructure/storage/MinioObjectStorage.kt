@@ -6,6 +6,9 @@ import io.minio.http.Method
 import media.domain.repository.*
 import media.exception.*
 import org.slf4j.LoggerFactory
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 
 /** Разделяет внутренний S3 endpoint и адрес, доступный браузеру. */
 class MinioObjectStorage(
@@ -34,6 +37,29 @@ class MinioObjectStorage(
     }
 
     override fun delete(key: String) { operation { client.removeObject(RemoveObjectArgs.builder().bucket(bucket).`object`(key).build()) } }
+
+    override fun download(key: String, target: Path) {
+        operation {
+            client.getObject(GetObjectArgs.builder().bucket(bucket).`object`(key).build()).use { stream ->
+                Files.copy(stream, target, StandardCopyOption.REPLACE_EXISTING)
+            }
+        }
+    }
+
+    override fun upload(key: String, source: Path, contentType: String): String = operation {
+        val size = Files.size(source)
+        Files.newInputStream(source).use { stream ->
+            client.putObject(
+                PutObjectArgs.builder()
+                    .bucket(bucket)
+                    .`object`(key)
+                    .stream(stream, size, -1)
+                    .contentType(contentType)
+                    .build(),
+            )
+        }
+        "${publicEndpoint.trimEnd('/')}/$bucket/$key"
+    }
 
     private fun <T> operation(action: () -> T): T = try {
         action()

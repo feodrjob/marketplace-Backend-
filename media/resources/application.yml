@@ -13,6 +13,11 @@ media:
     secret-key: ${MEDIA_S3_SECRET_KEY:minioadmin}
     bucket: ${MEDIA_S3_BUCKET:marketplace-media}
     initialize-bucket: ${MEDIA_S3_INITIALIZE_BUCKET:false}
+  imgproxy:
+    base-url: ${MEDIA_IMGPROXY_BASE_URL:}
+  video:
+    ffmpeg-enabled: ${MEDIA_FFMPEG_ENABLED:false}
+    max-duration-seconds: ${MEDIA_VIDEO_MAX_DURATION_SECONDS:60}
   catalog:
     base-url: ${MEDIA_CATALOG_BASE_URL:http://localhost:8083}
     internal-token: ${MEDIA_CATALOG_INTERNAL_TOKEN:}

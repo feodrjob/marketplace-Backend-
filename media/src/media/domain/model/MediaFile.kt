@@ -10,5 +10,7 @@ data class MediaFile(
     val expiresAt: Instant,
 ) {
     val uploadKey: String get() = "pending/${metadata.id}"
-    val publicKey: String get() = "images/${metadata.id}"
+    val publicKey: String
+        get() = if (metadata.kind == MediaKind.VIDEO) "videos/${metadata.id}" else "images/${metadata.id}"
+    val posterKey: String get() = "videos/${metadata.id}_poster.jpg"
 }

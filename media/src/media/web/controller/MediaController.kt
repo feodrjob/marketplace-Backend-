@@ -56,6 +56,11 @@ class MediaController(private val service: MediaService, private val mapper: Med
     @ApiResponses(ApiResponse(responseCode = "200", description = "Метаданные без автора и ключа хранилища"), ApiResponse(responseCode = "404", description = "Изображение не найдено", content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ProblemResponse::class))]))
     fun get(@PathVariable mediaId: UUID): MediaResponse = mapper.toResponse(service.find(mediaId))
 
+    @PostMapping("/batch", consumes = ["application/json"])
+    @Operation(operationId = "getMediaBatch", summary = "Получить метаданные нескольких медиафайлов одним запросом")
+    fun batch(@Valid @RequestBody request: MediaBatchRequest): MediaBatchResponse =
+        MediaBatchResponse(service.findBatch(request.mediaIds).map(mapper::toResponse))
+
     @DeleteMapping("/{mediaId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(operationId = "deleteMedia", summary = "Удалить неиспользуемое изображение", security = [SecurityRequirement(name = "bearerAuth")])
