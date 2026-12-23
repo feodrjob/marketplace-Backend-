@@ -37,6 +37,12 @@ class ProductModel(
     images: List<ProductImageRef>?,
     val createdAt: Instant,
     val updatedAt: Instant,
+    val ratingAvg: Double = 0.0,
+    val reviewsCount: Int = 0,
+    val favoritesCount: Int = 0,
+    val moderationCaseId: UUID? = null,
+    val moderationComment: String? = null,
+    val blockedReason: String? = null,
 ) {
     val title: String = requireTitle(title)
     val description: String? = TextValues.trimToNull(description)

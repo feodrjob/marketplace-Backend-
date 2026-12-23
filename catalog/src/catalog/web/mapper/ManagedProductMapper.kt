@@ -12,10 +12,30 @@ class ManagedProductMapper(private val categories: CategoryRepository, private v
     fun response(product: ProductModel): ManagedProductResponse {
         val category = checkNotNull(categories.findById(product.categoryId))
         val shop = sellers.findBySellerId(product.sellerId)
-        return ManagedProductResponse(product.id, product.title, product.description, product.price, product.stock,
-            product.categoryId, category.name, category.slug,
-            product.images.map { ProductImageResponse(it.mediaId, it.sortOrder) }, product.sellerId,
-            shop?.companyName, shop?.description, product.status, product.createdAt, product.updatedAt)
+        return ManagedProductResponse(
+            id = product.id,
+            title = product.title,
+            description = product.description,
+            price = product.price,
+            stock = product.stock,
+            categoryId = product.categoryId,
+            categoryName = category.name,
+            categorySlug = category.slug,
+            images = product.images.map { ProductImageResponse(it.mediaId, it.sortOrder) },
+            sellerId = product.sellerId,
+            companyName = shop?.companyName,
+            sellerDescription = shop?.description,
+            status = product.status,
+            createdAt = product.createdAt,
+            updatedAt = product.updatedAt,
+            media = product.images.map { ProductMediaItem(it.mediaId, it.sortOrder) },
+            ratingAvg = product.ratingAvg,
+            reviewsCount = product.reviewsCount,
+            favoritesCount = product.favoritesCount,
+            moderationCaseId = product.moderationCaseId,
+            moderationComment = product.moderationComment,
+            blockedReason = product.blockedReason,
+        )
     }
 
     fun page(slice: ManagedProductSlice, query: ManagedPageQuery): ManagedProductPageResponse {
@@ -28,10 +48,28 @@ class ManagedProductMapper(private val categories: CategoryRepository, private v
             val category = checkNotNull(categoriesById[product.categoryId])
             val shop = shopsBySeller[product.sellerId]
             ManagedProductResponse(
-                product.id, product.title, product.description, product.price, product.stock,
-                product.categoryId, category.name, category.slug,
-                product.images.map { ProductImageResponse(it.mediaId, it.sortOrder) }, product.sellerId,
-                shop?.companyName, shop?.description, product.status, product.createdAt, product.updatedAt,
+                id = product.id,
+                title = product.title,
+                description = product.description,
+                price = product.price,
+                stock = product.stock,
+                categoryId = product.categoryId,
+                categoryName = category.name,
+                categorySlug = category.slug,
+                images = product.images.map { ProductImageResponse(it.mediaId, it.sortOrder) },
+                sellerId = product.sellerId,
+                companyName = shop?.companyName,
+                sellerDescription = shop?.description,
+                status = product.status,
+                createdAt = product.createdAt,
+                updatedAt = product.updatedAt,
+                media = product.images.map { ProductMediaItem(it.mediaId, it.sortOrder) },
+                ratingAvg = product.ratingAvg,
+                reviewsCount = product.reviewsCount,
+                favoritesCount = product.favoritesCount,
+                moderationCaseId = product.moderationCaseId,
+                moderationComment = product.moderationComment,
+                blockedReason = product.blockedReason,
             )
         }
         return ManagedProductPageResponse(responses, query.page, query.size, slice.total)

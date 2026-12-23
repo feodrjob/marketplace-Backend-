@@ -5,6 +5,7 @@ import catalog.web.dto.ProductPageResponse
 import catalog.domain.model.ProductImageRef
 import catalog.domain.model.PublicProductCard
 import catalog.web.dto.ProductImageResponse
+import catalog.web.dto.ProductMediaItem
 import catalog.web.dto.ProductResponse
 import org.springframework.stereotype.Component
 
@@ -33,6 +34,7 @@ class ProductDtoMapper {
             categoryName = product.categoryName,
             categorySlug = product.categorySlug,
             images = product.images.map { toImageResponse(it) },
+            media = product.images.map { toMediaItem(it) },
             sellerId = product.sellerId,
             companyName = product.companyName,
             sellerDescription = product.sellerDescription,
@@ -49,6 +51,13 @@ class ProductDtoMapper {
     // Преобразует ссылку на изображение.
     private fun toImageResponse(image: ProductImageRef): ProductImageResponse {
         return ProductImageResponse(
+            mediaId = image.mediaId,
+            sortOrder = image.sortOrder,
+        )
+    }
+
+    private fun toMediaItem(image: ProductImageRef): ProductMediaItem {
+        return ProductMediaItem(
             mediaId = image.mediaId,
             sortOrder = image.sortOrder,
         )

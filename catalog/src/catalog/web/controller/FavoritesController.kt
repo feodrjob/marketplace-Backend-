@@ -3,6 +3,8 @@ package catalog.web.controller
 import catalog.domain.model.CatalogActor
 import catalog.exception.InvalidCatalogQueryException
 import catalog.exception.ProductNotFoundException
+import catalog.web.dto.ProductImageResponse
+import catalog.web.dto.ProductMediaItem
 import catalog.web.security.principalAccountId
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
@@ -74,7 +76,25 @@ class FavoritesController(
             size,
             page.toLong() * size,
         )
-        return FavoriteProductPageResponse(items = items, page = page, size = size, total = total)
+        val withMedia = if (items.isEmpty()) items else {
+            val productIds = items.map { it.id }
+            val placeholders = productIds.joinToString(",") { "?" }
+            val mediaByProduct = mutableMapOf<UUID, MutableList<ProductMediaItem>>()
+            jdbc.query(
+                "SELECT product_id, media_id, sort_order FROM catalog.product_images WHERE product_id IN ($placeholders) ORDER BY sort_order ASC",
+                { rs ->
+                    val pid = rs.getObject("product_id", UUID::class.java)
+                    mediaByProduct.computeIfAbsent(pid) { mutableListOf() }
+                        .add(ProductMediaItem(rs.getObject("media_id", UUID::class.java), rs.getInt("sort_order")))
+                },
+                *productIds.toTypedArray(),
+            )
+            items.map { item ->
+                val media = mediaByProduct[item.id].orEmpty()
+                item.copy(media = media, images = media.map { ProductImageResponse(it.mediaId, it.sortOrder) })
+            }
+        }
+        return FavoriteProductPageResponse(items = withMedia, page = page, size = size, total = total)
     }
 
     @GetMapping("/ids")
@@ -140,6 +160,8 @@ class FavoritesController(
         val isFavorite: Boolean,
         val createdAt: Instant,
         val updatedAt: Instant,
+        val images: List<ProductImageResponse> = emptyList(),
+        val media: List<ProductMediaItem> = emptyList(),
     )
     data class FavoriteProductPageResponse(
         val items: List<FavoriteProductItem>,

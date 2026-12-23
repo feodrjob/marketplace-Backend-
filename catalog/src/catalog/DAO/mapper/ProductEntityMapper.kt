@@ -32,6 +32,12 @@ class ProductEntityMapper {
             updatedAt = checkNotNull(entity.updatedAt) {
                 "У сохранённого товара отсутствует дата обновления"
             },
+            ratingAvg = entity.ratingAvg,
+            reviewsCount = entity.reviewsCount,
+            favoritesCount = entity.favoritesCount,
+            moderationCaseId = entity.moderationCaseId,
+            moderationComment = entity.moderationComment,
+            blockedReason = entity.blockedReason,
         )
     }
 
