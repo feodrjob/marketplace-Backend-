@@ -37,6 +37,8 @@ class SecurityConfig {
             it.requestMatchers("/v3/api-docs/**", "/v3/api-docs.yaml", "/swagger-ui/**", "/swagger-ui.html", "/openapi/**", "/error").permitAll()
                 .requestMatchers("/api/v1/seller/**").hasRole("SELLER")
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/v1/catalog/products/*/reviews", "/api/v1/reports").authenticated()
+                .requestMatchers("/api/v1/favorites/**", "/api/v1/reviews/**").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/v1/catalog/**").permitAll()
                 .requestMatchers("/internal/media/**", "/internal/products/**").permitAll()
                 .anyRequest().denyAll()

@@ -10,6 +10,7 @@ services:
       - "${BACKEND_BIND:-127.0.0.1}:${BACKEND_PORT:-8080}:8081"
     environment:
       AUTH_JWT_SECRET: "${AUTH_JWT_SECRET:-marketplace-auth-default-secret-key-for-development-32bytes!}"
+      AUTH_INTERNAL_TOKEN: "${AUTH_INTERNAL_TOKEN:-}"
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/marketplace
       SPRING_DATASOURCE_USERNAME: marketplace
       SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
@@ -37,6 +38,7 @@ services:
       CATALOG_COMMERCE_BASE_URL: http://commerce:8084
       CATALOG_COMMERCE_INTERNAL_TOKEN: "${CATALOG_COMMERCE_INTERNAL_TOKEN:-}"
       CATALOG_AUTH_BASE_URL: http://auth:8081
+      AUTH_INTERNAL_TOKEN: "${AUTH_INTERNAL_TOKEN:-}"
       AUTH_JWT_SECRET: "${AUTH_JWT_SECRET:-marketplace-auth-default-secret-key-for-development-32bytes!}"
       MEDIA_CATALOG_INTERNAL_TOKEN: "${MEDIA_CATALOG_INTERNAL_TOKEN:?Set MEDIA_CATALOG_INTERNAL_TOKEN in .env}"
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/marketplace?currentSchema=catalog,public
@@ -65,6 +67,7 @@ services:
       - "${MEDIA_BIND:-127.0.0.1}:${MEDIA_PORT:-8082}:8082"
     environment:
       AUTH_JWT_SECRET: "${AUTH_JWT_SECRET:-marketplace-auth-default-secret-key-for-development-32bytes!}"
+      AUTH_INTERNAL_TOKEN: "${AUTH_INTERNAL_TOKEN:-}"
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/marketplace
       SPRING_DATASOURCE_USERNAME: marketplace
       SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
