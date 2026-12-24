@@ -150,7 +150,7 @@ class PublicCatalogApiTest : ElasticsearchUnitTestConfiguration() {
             listOf("f[sellerId]" to "invalid"),
             listOf("f[categoryId]" to "invalid"),
             listOf("f[price]!" to "10,20"),
-            listOf("sort" to "rating,desc"),
+            listOf("sort" to "popularity,desc"),
             listOf("sort" to "price,up"),
             listOf("page" to "0", "page" to "1"),
             listOf("f[category]" to "books", "f[category]" to "auto"),
