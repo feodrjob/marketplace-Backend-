@@ -346,6 +346,90 @@ class Epic1AuthIntegrationTest extends DatabaseUnitTestConfiguration {
     }
 
     @Nested
+    @DisplayName("Границы имени и пароля")
+    class InputLengthLimits {
+
+        @Test
+        void rejectsOversizedNamesWithoutCreatingOrModifyingProfile() throws Exception {
+            String accountEmail = email();
+            String maximumName = "Я".repeat(255);
+            String oversizedName = maximumName + "Я";
+
+            api.perform(post("/api/v1/auth/register/buyer")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body(Map.of("email", accountEmail, "password", PASSWORD, "fullName", oversizedName))))
+                    .andExpect(status().isUnprocessableEntity())
+                    .andExpect(jsonPath("$.details.fullName").isString());
+            assertTrue(users.findByEmail(accountEmail).isEmpty());
+
+            Session buyer = registerBuyer(accountEmail, PASSWORD, maximumName, null);
+            assertEquals(maximumName, buyer.profile.get("fullName").asText());
+            String updatedName = "А".repeat(255);
+            api.perform(patch("/api/v1/users/me")
+                            .header(HttpHeaders.AUTHORIZATION, bearer(buyer.accessToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body(Map.of("fullName", updatedName))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.fullName").value(updatedName));
+
+            api.perform(patch("/api/v1/users/me")
+                            .header(HttpHeaders.AUTHORIZATION, bearer(buyer.accessToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body(Map.of("fullName", oversizedName, "phone", "+79999999999"))))
+                    .andExpect(status().isUnprocessableEntity())
+                    .andExpect(jsonPath("$.details.fullName").isString());
+            api.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, bearer(buyer.accessToken)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.fullName").value(updatedName))
+                    .andExpect(jsonPath("$.phone").isEmpty());
+        }
+
+        @Test
+        void rejectsPasswordsBeyondBcryptByteLimitOnRegistrationAndLogin() throws Exception {
+            String accountEmail = email();
+            String maximumPassword = "я".repeat(36);
+
+            for (String oversizedPassword : new String[]{"x".repeat(73), maximumPassword + "x"}) {
+                api.perform(post("/api/v1/auth/register/buyer")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body(Map.of("email", accountEmail, "password", oversizedPassword))))
+                        .andExpect(status().isUnprocessableEntity())
+                        .andExpect(jsonPath("$.details.password").isString());
+                assertTrue(users.findByEmail(accountEmail).isEmpty());
+            }
+
+            registerBuyer(accountEmail, maximumPassword, null, null);
+            api.perform(post("/api/v1/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body(Map.of("email", accountEmail, "password", maximumPassword))))
+                    .andExpect(status().isOk());
+
+            for (String oversizedPassword : new String[]{"x".repeat(73), maximumPassword + "x"}) {
+                api.perform(post("/api/v1/auth/login")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body(Map.of("email", accountEmail, "password", oversizedPassword))))
+                        .andExpect(status().isUnprocessableEntity())
+                        .andExpect(jsonPath("$.details.password").isString());
+            }
+        }
+
+        @Test
+        void rejectsOversizedSellerPasswordWithoutCreatingAccount() throws Exception {
+            String accountEmail = email();
+            api.perform(post("/api/v1/auth/register/seller")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body(Map.of(
+                                    "email", accountEmail,
+                                    "password", "я".repeat(36) + "x",
+                                    "companyName", "Магазин",
+                                    "inn", inn(10)))))
+                    .andExpect(status().isUnprocessableEntity())
+                    .andExpect(jsonPath("$.details.password").isString());
+            assertTrue(users.findByEmail(accountEmail).isEmpty());
+        }
+    }
+
+    @Nested
     @DisplayName("Выход из сессии")
     class Logout {
 
