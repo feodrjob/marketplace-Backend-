@@ -137,4 +137,4 @@ done
 python3 "$runtime_helper" sync
 
 # Container health alone does not prove that Traefik accepted the router.
-python3 "$runtime_helper" verify-commerce
+python3 "$runtime_helper" verify-routing

@@ -47,20 +47,52 @@ class RuntimeConfigTests(unittest.TestCase):
             with self.assertRaisesRegex(runtime.ConfigError, 'CATALOG_COMMERCE_INTERNAL_TOKEN'):
                 runtime.validate({**c, 'CATALOG_COMMERCE_INTERNAL_TOKEN': invalid})
 
-    def test_commerce_routing_rejects_auth_fallback_even_with_401(self):
+    def test_routing_rejects_auth_fallback_even_with_401(self):
         fallback = json.dumps({'detail': 'Active access token required'}) + '\n401'
         result = subprocess.CompletedProcess([], 0, fallback, '')
         with patch.object(runtime.subprocess, 'run', return_value=result), patch.object(runtime.time, 'sleep'):
             with self.assertRaisesRegex(runtime.ConfigError, 'did not reach Commerce'):
-                runtime.verify_commerce(config())
+                runtime.verify_routing(config())
 
-    def test_commerce_routing_checks_all_buyer_endpoints(self):
+    def test_routing_checks_all_buyer_endpoints_with_production_origin(self):
         response = json.dumps({'detail': 'Access token required'}) + '\n401'
         with patch.object(runtime.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, response, '')) as command:
-            runtime.verify_commerce(config())
-        self.assertEqual(command.call_count, 3)
-        paths = [call.args[0][-1] for call in command.call_args_list]
-        self.assertEqual(paths, ['https://market.example.org/api/v1/' + p for p in ('cart', 'wallet', 'orders')])
+            runtime.verify_routing(config())
+        args = [call.args[0] for call in command.call_args_list]
+        endpoints = ('cart', 'wallet', 'orders', 'favorites', 'favorites/ids')
+        self.assertEqual([cmd[-1] for cmd in args], ['https://market.example.org/api/v1/' + p for p in endpoints])
+        for cmd in args:
+            self.assertIn('Origin: https://market.example.org', cmd)
+
+    def test_routing_rejects_favorites_cors_failure(self):
+        success = subprocess.CompletedProcess([], 0, '{"detail":"Access token required"}\n401', '')
+        blocked = subprocess.CompletedProcess([], 0, 'Invalid CORS request\n403', '')
+        with patch.object(runtime.subprocess, 'run', side_effect=[success] * 3 + [blocked] * 12), patch.object(runtime.time, 'sleep'):
+            with self.assertRaisesRegex(runtime.ConfigError, '/api/v1/favorites: HTTPS route did not reach Catalog'):
+                runtime.verify_routing(config())
+
+    def test_catalog_runtime_adds_favorites_without_replacing_existing_routes(self):
+        c = config()
+        label = 'traefik.http.routers.marketplace-catalog.rule'
+        state = service(runtime.service_environments(c)['catalog'], {
+            label: 'Host(`old.example.org`) && PathPrefix(`/api/v1/catalog/`)',
+        })
+
+        def inspect(name):
+            return state if name == 'marketplace_catalog' else None
+
+        def update(args, **kwargs):
+            key, value = args[args.index('--label-add') + 1].split('=', 1)
+            state['Spec']['Labels'][key] = value
+            return subprocess.CompletedProcess(args, 0, '', '')
+
+        with patch.object(runtime, 'inspect_service', side_effect=inspect), patch.object(runtime.subprocess, 'run', side_effect=update) as command, patch.object(runtime, 'healthy', return_value=True):
+            runtime.sync(c)
+            runtime.sync(c)
+        command.assert_called_once()
+        self.assertEqual(state['Spec']['Labels'][label],
+                         '(Host(`market.example.org`) && PathPrefix(`/api/v1/catalog/`)) || '
+                         '(Host(`market.example.org`) && (Path(`/api/v1/favorites`) || PathPrefix(`/api/v1/favorites/`)))')
 
     def test_commerce_uses_only_swarm_network_labels(self):
         stack = Path(__file__).parents[1] / 'infra' / 'commerce-stack.yml'

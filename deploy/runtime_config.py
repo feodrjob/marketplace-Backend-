@@ -19,6 +19,8 @@ REQUIRED = ('APP_DOMAIN', 'POSTGRES_PASSWORD', 'AUTH_JWT_SECRET',
             'MINIO_ROOT_PASSWORD', 'MEDIA_CATALOG_INTERNAL_TOKEN', 'CATALOG_COMMERCE_INTERNAL_TOKEN')
 KEYS = set(DEFAULTS) | set(REQUIRED)
 MEDIA_KEYS = {'MINIO_ROOT_USER', 'MINIO_ROOT_PASSWORD', 'MEDIA_CATALOG_INTERNAL_TOKEN'}
+CATALOG_ROUTER_RULE = 'traefik.http.routers.marketplace-catalog.rule'
+FAVORITES_MATCHERS = 'Path(`/api/v1/favorites`) || PathPrefix(`/api/v1/favorites/`)'
 
 
 class ConfigError(Exception):
@@ -150,6 +152,10 @@ def sync(config):
             for key, value in labels.items()
             if key.startswith('traefik.http.routers.') and key.endswith('.rule')
         }
+        if short_name == 'catalog' and CATALOG_ROUTER_RULE in wanted_labels:
+            rule = wanted_labels[CATALOG_ROUTER_RULE]
+            if FAVORITES_MATCHERS not in rule:
+                wanted_labels[CATALOG_ROUTER_RULE] = f'({rule}) || (Host(`{domain}`) && ({FAVORITES_MATCHERS}))'
         env_changes = {k: v for k, v in wanted.items() if current.get(k) != v}
         label_changes = {k: v for k, v in wanted_labels.items() if labels.get(k) != v}
         if not env_changes and not label_changes:
@@ -171,13 +177,21 @@ def sync(config):
         print(f'{name}: runtime configuration updated')
 
 
-def verify_commerce(config):
+def verify_routing(config):
     domain = config['APP_DOMAIN']
-    for path in ('/api/v1/cart', '/api/v1/wallet', '/api/v1/orders'):
+    routes = {
+        '/api/v1/cart': 'Commerce',
+        '/api/v1/wallet': 'Commerce',
+        '/api/v1/orders': 'Commerce',
+        '/api/v1/favorites': 'Catalog',
+        '/api/v1/favorites/ids': 'Catalog',
+    }
+    for path, service in routes.items():
         for attempt in range(12):
             response = subprocess.run([
                 'curl', '--silent', '--show-error', '--max-time', '10',
                 '--resolve', domain + ':443:127.0.0.1',
+                '--header', 'Origin: https://' + domain,
                 '--write-out', '\n%{http_code}', 'https://' + domain + path,
             ], capture_output=True, text=True)
             if response.returncode == 0:
@@ -186,13 +200,13 @@ def verify_commerce(config):
                     problem = json.loads(body)
                 except ValueError:
                     problem = {}
-                # Auth's fallback also returns 401: require Commerce's own response.
+                # Auth's fallback also returns 401 with a different detail.
                 if status == '401' and isinstance(problem, dict) and problem.get('detail') == 'Access token required':
                     break
             if attempt == 11:
-                raise ConfigError(f'{path}: HTTPS route did not reach Commerce')
+                raise ConfigError(f'{path}: HTTPS route did not reach {service}')
             time.sleep(5)
-        print(f'{path}: Commerce HTTPS routing verified')
+        print(f'{path}: {service} HTTPS routing verified')
 
 
 def pack():
@@ -217,8 +231,8 @@ def main():
         stage(config, Path.cwd())
     elif sys.argv[1] == 'sync':
         sync(config)
-    elif sys.argv[1] == 'verify-commerce':
-        verify_commerce(config)
+    elif sys.argv[1] == 'verify-routing':
+        verify_routing(config)
     else:
         raise ConfigError('Unknown command')
 
