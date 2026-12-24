@@ -44,6 +44,8 @@ class PublicProductCard(
     val sellerDescription: String?,
     val createdAt: Instant,
     val updatedAt: Instant,
+    val ratingAvg: Double = 0.0,
+    val reviewsCount: Int = 0,
 ) {
     val images: List<ProductImageRef> = images.toList()
 }

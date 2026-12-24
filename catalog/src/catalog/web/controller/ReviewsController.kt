@@ -1,10 +1,12 @@
 package catalog.web.controller
 
+import catalog.common.enums.ProductStatus
 import catalog.domain.model.CatalogActor
 import catalog.exception.InvalidCatalogQueryException
 import catalog.exception.ProductNotFoundException
 import catalog.infrastructure.auth.AuthRestrictionsClient
 import catalog.infrastructure.media.CatalogMediaEnricher
+import catalog.infrastructure.search.ProductIndexEvent
 import catalog.web.dto.ProductMediaItem
 import catalog.web.dto.error.ProblemResponse
 import catalog.web.security.principalAccountId
@@ -13,6 +15,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.servlet.http.HttpServletRequest
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -31,6 +34,7 @@ class ReviewsController(
     private val jdbc: JdbcTemplate,
     private val authRestrictions: AuthRestrictionsClient,
     private val mediaEnricher: CatalogMediaEnricher,
+    private val events: ApplicationEventPublisher,
 ) {
     @GetMapping("/catalog/products/{id}/reviews")
     @Operation(operationId = "listProductReviews", summary = "Список отзывов к товару")
@@ -316,6 +320,26 @@ class ReviewsController(
             """.trimIndent(),
             productId,
         )
+        // Синхронизируем обновлённый рейтинг в Elasticsearch, чтобы sort=rating,desc работал актуально.
+        jdbc.query(
+            "SELECT id, seller_id, category_id, status, title, description, price, stock, rating_avg, reviews_count, created_at FROM catalog.products WHERE id = ?",
+            { rs, _ ->
+                ProductIndexEvent.Saved(
+                    id = rs.getObject("id", UUID::class.java),
+                    sellerId = rs.getObject("seller_id", UUID::class.java),
+                    categoryId = rs.getObject("category_id", UUID::class.java),
+                    status = ProductStatus.valueOf(rs.getString("status")),
+                    title = rs.getString("title"),
+                    description = rs.getString("description"),
+                    price = rs.getLong("price"),
+                    stock = rs.getInt("stock"),
+                    ratingAvg = rs.getDouble("rating_avg"),
+                    reviewsCount = rs.getInt("reviews_count"),
+                    createdAt = rs.getTimestamp("created_at").toInstant(),
+                )
+            },
+            productId,
+        ).firstOrNull()?.let { events.publishEvent(it) }
     }
 
     private fun fetchReviewById(reviewId: UUID): ReviewResponse? =

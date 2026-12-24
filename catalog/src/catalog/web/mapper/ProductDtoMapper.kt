@@ -55,6 +55,8 @@ class ProductDtoMapper(
         sellerId = product.sellerId,
         companyName = product.companyName,
         sellerDescription = product.sellerDescription,
+        ratingAvg = product.ratingAvg,
+        reviewsCount = product.reviewsCount,
         createdAt = product.createdAt,
         updatedAt = product.updatedAt,
     )

@@ -41,6 +41,8 @@ class PublicProductMapper {
             sellerDescription = shop?.description,
             createdAt = product.createdAt,
             updatedAt = product.updatedAt,
+            ratingAvg = product.ratingAvg,
+            reviewsCount = product.reviewsCount,
         )
     }
 }

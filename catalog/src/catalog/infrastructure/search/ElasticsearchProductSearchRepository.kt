@@ -5,6 +5,9 @@ import catalog.domain.model.ProductListingQuery
 import catalog.domain.model.ProductSearchResult
 import catalog.domain.repository.ProductSearchRepository
 import co.elastic.clients.elasticsearch._types.FieldValue
+import co.elastic.clients.elasticsearch._types.ScriptSortType
+import co.elastic.clients.elasticsearch._types.SortOptions
+import co.elastic.clients.elasticsearch._types.SortOrder
 import co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery
 import co.elastic.clients.elasticsearch._types.query_dsl.Query
 import co.elastic.clients.elasticsearch._types.query_dsl.ZeroTermsQuery
@@ -31,12 +34,30 @@ class ElasticsearchProductSearchRepository(
             PageRequest.of(query.page, query.size)
         }
 
-        val nativeQuery = NativeQuery.builder()
+        val nativeQueryBuilder = NativeQuery.builder()
             .withQuery(esQuery)
             .withPageable(pageable)
-            .withSort(buildSort(query))
             .withTrackTotalHits(true)
-            .build()
+        if (query.sort?.field == "rating") {
+            val dir = if (query.sort.ascending) SortOrder.Asc else SortOrder.Desc
+            nativeQueryBuilder.withSort(
+                SortOptions.of { s ->
+                    s.script { sc ->
+                        sc.type(ScriptSortType.Number)
+                            .order(dir)
+                            .script { scr ->
+                                scr.source { src -> src.scriptString(RATING_SORT_SCRIPT) }
+                            }
+                    }
+                },
+                SortOptions.of { s ->
+                    s.field { f -> f.field("productId").order(SortOrder.Asc) }
+                },
+            )
+        } else {
+            nativeQueryBuilder.withSort(buildSort(query))
+        }
+        val nativeQuery = nativeQueryBuilder.build()
 
         val hits = elasticsearchOperations.search(nativeQuery, ProductDocument::class.java)
         val ids = hits.searchHits.map { UUID.fromString(it.content.id) }
@@ -120,7 +141,11 @@ class ElasticsearchProductSearchRepository(
                 )
             }
         }
-        val primary = if (sort.ascending) Sort.Order.asc(sort.field) else Sort.Order.desc(sort.field)
+        val esField = when (sort.field) {
+            "rating" -> "ratingAvg"
+            else -> sort.field
+        }
+        val primary = if (sort.ascending) Sort.Order.asc(esField) else Sort.Order.desc(esField)
         return Sort.by(primary, Sort.Order.asc("productId"))
     }
 
@@ -190,6 +215,8 @@ class ElasticsearchProductSearchRepository(
         const val TITLE_FUZZY_BOOST = 3.0f
         const val DESCRIPTION_EXACT_BOOST = 0.5f
         const val DESCRIPTION_FUZZY_BOOST = 0.2f
+        const val RATING_SORT_SCRIPT =
+            "doc['reviewsCount'].size() > 0 && doc['reviewsCount'].value > 0 && doc['ratingAvg'].size() > 0 ? doc['ratingAvg'].value : 2.5"
         val WHITESPACE_REGEX = Regex("\\s+")
     }
 }

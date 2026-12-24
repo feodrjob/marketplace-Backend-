@@ -16,12 +16,22 @@ data class SaveProductRequest(
     @field:Schema(minimum = "0", description = "Stock quantity; 0 sets status to HIDDEN") val stock: Int = 0,
     @field:Schema(description = "Required only for admin create; forbidden for seller and updates") val sellerId: UUID? = null,
 ) {
-    fun draft(): ProductDraft = ProductDraft(
-        title,
-        description,
-        price,
-        categoryId ?: throw InvalidProductCommandException("Category is required"),
-        mediaIds ?: imageIds,
-        stock,
-    )
+    fun draft(): ProductDraft {
+        val media = mediaIds ?: imageIds
+        if (media != null && media.size > MAX_PRODUCT_MEDIA) {
+            throw InvalidProductCommandException("Maximum $MAX_PRODUCT_MEDIA media files allowed per product")
+        }
+        return ProductDraft(
+            title,
+            description,
+            price,
+            categoryId ?: throw InvalidProductCommandException("Category is required"),
+            media,
+            stock,
+        )
+    }
+
+    companion object {
+        const val MAX_PRODUCT_MEDIA = 10
+    }
 }

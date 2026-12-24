@@ -48,6 +48,9 @@ class ReportsController(
 
         val target = resolveTarget(entityType, entityId)
             ?: return problem(HttpStatus.NOT_FOUND, "Not Found", "Объект жалобы не найден", request)
+        if (target.second == reporterId) {
+            return problem(HttpStatus.CONFLICT, "Conflict", "Нельзя пожаловаться на собственный товар или отзыв", request)
+        }
 
         val reportId = UUID.randomUUID()
         jdbc.update(

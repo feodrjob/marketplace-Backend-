@@ -92,7 +92,7 @@ class PublicSellerController(
         Parameter(name = "f[categoryId]", `in` = ParameterIn.QUERY, description = "UUID категорий через запятую", schema = Schema(type = "string")),
         Parameter(name = "f[category]!", `in` = ParameterIn.QUERY, description = "Исключить категории по slug", schema = Schema(type = "string")),
         Parameter(name = "f[categoryId]!", `in` = ParameterIn.QUERY, description = "Исключить категории по UUID", schema = Schema(type = "string")),
-        Parameter(name = "sort", `in` = ParameterIn.QUERY, schema = Schema(type = "string", allowableValues = ["price,asc", "price,desc", "createdAt,asc", "createdAt,desc"])),
+        Parameter(name = "sort", `in` = ParameterIn.QUERY, schema = Schema(type = "string", allowableValues = ["price,asc", "price,desc", "createdAt,asc", "createdAt,desc", "rating,asc", "rating,desc"])),
         Parameter(name = "page", `in` = ParameterIn.QUERY, schema = Schema(type = "integer", format = "int32", minimum = "0", defaultValue = "0")),
         Parameter(name = "size", `in` = ParameterIn.QUERY, schema = Schema(type = "integer", format = "int32", minimum = "1", maximum = "100", defaultValue = "20")),
     )

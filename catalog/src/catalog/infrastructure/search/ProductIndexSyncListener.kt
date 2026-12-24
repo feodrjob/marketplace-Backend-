@@ -31,6 +31,8 @@ sealed interface ProductIndexEvent {
         val price: Long,
         val stock: Int = 0,
         val createdAt: Instant,
+        val ratingAvg: Double = 0.0,
+        val reviewsCount: Int = 0,
     ) : ProductIndexEvent
 
     data class Deleted(val productId: UUID) : ProductIndexEvent
@@ -58,6 +60,8 @@ class ProductIndexEntityListener {
                 description = entity.description,
                 price = entity.price,
                 stock = entity.stock,
+                ratingAvg = entity.ratingAvg,
+                reviewsCount = entity.reviewsCount,
                 createdAt = createdAt,
             )
         )
@@ -120,6 +124,8 @@ class ProductIndexSyncListener(
                 description = event.description,
                 price = event.price,
                 stock = event.stock,
+                ratingAvg = event.ratingAvg,
+                reviewsCount = event.reviewsCount,
                 createdAt = event.createdAt,
             )
         )
