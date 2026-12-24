@@ -114,6 +114,6 @@ class SecurityComponentsTest {
         assertEquals(401, response.getStatus());
         assertEquals("Bearer", response.getHeader(HttpHeaders.WWW_AUTHENTICATE));
         assertTrue(response.getContentType().contains("application/problem+json"));
-        assertTrue(response.getContentAsString().contains("Active access token required"));
+        assertTrue(response.getContentAsString().contains("Требуется действующий токен доступа"));
     }
 }

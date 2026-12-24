@@ -34,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -99,7 +100,7 @@ class Epic1AuthIntegrationTest extends DatabaseUnitTestConfiguration {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(body(Map.of("email", "not-an-email", "password", PASSWORD))))
                     .andExpect(status().isUnprocessableEntity())
-                    .andExpect(jsonPath("$.details.email").value("Invalid email format"));
+                    .andExpect(jsonPath("$.details.email").value("Некорректный формат email"));
 
             String duplicate = email();
             registerBuyer(duplicate, PASSWORD, null, null);
@@ -107,7 +108,7 @@ class Epic1AuthIntegrationTest extends DatabaseUnitTestConfiguration {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(body(Map.of("email", duplicate, "password", PASSWORD))))
                     .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.detail").value("User with this email is already registered"));
+                    .andExpect(jsonPath("$.detail").value("Пользователь с таким email уже зарегистрирован"));
         }
 
         @Test
@@ -152,7 +153,7 @@ class Epic1AuthIntegrationTest extends DatabaseUnitTestConfiguration {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(body(Map.of("email", email(), "password", PASSWORD, "inn", inn(10)))))
                     .andExpect(status().isUnprocessableEntity())
-                    .andExpect(jsonPath("$.details.companyName").value("Company name is required"));
+                    .andExpect(jsonPath("$.details.companyName").value("Укажите название магазина"));
 
             api.perform(post("/api/v1/auth/register/seller")
                             .contentType(MediaType.APPLICATION_JSON)
@@ -161,7 +162,7 @@ class Epic1AuthIntegrationTest extends DatabaseUnitTestConfiguration {
                                     "password", PASSWORD,
                                     "companyName", "Магазин без ИНН"))))
                     .andExpect(status().isUnprocessableEntity())
-                    .andExpect(jsonPath("$.details.inn").value("INN is required"));
+                    .andExpect(jsonPath("$.details.inn").value("Укажите ИНН"));
 
             Session seller = registerSeller(email(), PASSWORD, "Магазин Пример", inn(10), null);
             assertEquals("Магазин Пример", seller.profile.get("companyName").asText());
@@ -182,7 +183,7 @@ class Epic1AuthIntegrationTest extends DatabaseUnitTestConfiguration {
                                     "companyName", "Вторая роль",
                                     "inn", inn(10)))))
                     .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.detail").value("User with this email is already registered"));
+                    .andExpect(jsonPath("$.detail").value("Пользователь с таким email уже зарегистрирован"));
 
             assertEquals(Role.BUYER, stored(sharedEmail).getRole());
         }
@@ -198,7 +199,7 @@ class Epic1AuthIntegrationTest extends DatabaseUnitTestConfiguration {
                                     "companyName", "Неверный ИНН",
                                     "inn", "12345abcde"))))
                     .andExpect(status().isUnprocessableEntity())
-                    .andExpect(jsonPath("$.details.inn").value("INN must consist of 10 or 12 digits"));
+                    .andExpect(jsonPath("$.details.inn").value("ИНН должен состоять из 10 или 12 цифр"));
 
             Session legalEntity = registerSeller(email(), PASSWORD, "Юрлицо", inn(10), null);
             assertEquals(10, legalEntity.profile.get("inn").asText().length());
@@ -229,7 +230,7 @@ class Epic1AuthIntegrationTest extends DatabaseUnitTestConfiguration {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(body(Map.of("inn", inn(10)))))
                     .andExpect(status().isUnprocessableEntity())
-                    .andExpect(jsonPath("$.details.inn").value("INN cannot be changed after registration"));
+                    .andExpect(jsonPath("$.details.inn").value("ИНН нельзя изменить после регистрации"));
 
             api.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, bearer(seller.accessToken)))
                     .andExpect(status().isOk())
@@ -248,10 +249,16 @@ class Epic1AuthIntegrationTest extends DatabaseUnitTestConfiguration {
             registerBuyer(accountEmail, PASSWORD, null, null);
 
             api.perform(post("/api/v1/auth/login")
+                            .header(HttpHeaders.ACCEPT_LANGUAGE, "ru")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(body(Map.of("email", accountEmail, "password", "wrong-password"))))
                     .andExpect(status().isUnauthorized())
-                    .andExpect(jsonPath("$.detail").value("Invalid email or password"));
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.type").value("about:blank"))
+                    .andExpect(jsonPath("$.title").value("Требуется авторизация"))
+                    .andExpect(jsonPath("$.status").value(401))
+                    .andExpect(jsonPath("$.instance").value("/api/v1/auth/login"))
+                    .andExpect(jsonPath("$.detail").value("Неверный email или пароль"));
 
             api.perform(post("/api/v1/auth/login")
                             .contentType(MediaType.APPLICATION_JSON)
@@ -290,7 +297,7 @@ class Epic1AuthIntegrationTest extends DatabaseUnitTestConfiguration {
 
             api.perform(post("/api/v1/auth/refresh"))
                     .andExpect(status().isUnauthorized())
-                    .andExpect(jsonPath("$.detail").value("Session is invalid or expired"));
+                    .andExpect(jsonPath("$.detail").value("Сессия недействительна или истекла"));
 
             MvcResult refreshed = api.perform(post("/api/v1/auth/refresh")
                             .cookie(new Cookie(CookieHelper.REFRESH_TOKEN_COOKIE_NAME, registered.refreshToken)))

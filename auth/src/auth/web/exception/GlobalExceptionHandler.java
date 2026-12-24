@@ -39,7 +39,7 @@ public class GlobalExceptionHandler {
     ) {
         Map<String, String> details = new LinkedHashMap<>();
         for (FieldError error : exception.getBindingResult().getFieldErrors()) {
-            details.putIfAbsent(error.getField(), error.getDefaultMessage());
+            details.putIfAbsent(error.getField(), RussianErrors.translate(error.getDefaultMessage()));
         }
         return unprocessable(details, request);
     }
@@ -49,7 +49,9 @@ public class GlobalExceptionHandler {
             FieldValidationException exception,
             HttpServletRequest request
     ) {
-        return unprocessable(exception.getDetails(), request);
+        Map<String, String> details = new LinkedHashMap<>();
+        exception.getDetails().forEach((field, message) -> details.put(field, RussianErrors.translate(message)));
+        return unprocessable(details, request);
     }
 
     @ExceptionHandler(AccountBannedException.class)
@@ -144,7 +146,7 @@ public class GlobalExceptionHandler {
     ) {
         ValidationProblemResponse body = ValidationProblemResponse.builder()
                 .type("ValidationError")
-                .title("Unprocessable Entity")
+                .title("Ошибка проверки данных")
                 .status(HttpStatus.UNPROCESSABLE_CONTENT.value())
                 .details(details)
                 .instance(request.getRequestURI())
@@ -164,9 +166,9 @@ public class GlobalExceptionHandler {
     ) {
         ProblemResponse body = ProblemResponse.builder()
                 .type("about:blank")
-                .title(title)
+                .title(RussianErrors.translate(title))
                 .status(status.value())
-                .detail(detail)
+                .detail(RussianErrors.translate(detail))
                 .instance(request.getRequestURI())
                 .timestamp(Instant.now())
                 .build();
