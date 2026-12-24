@@ -1,5 +1,6 @@
 package auth.domain.model;
 
+import auth.common.enums.ThemePreference;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +20,8 @@ public final class ProfilePatch {
     private final boolean descriptionSpecified;
     private final String inn;
     private final boolean innSpecified;
+    private final ThemePreference theme;
+    private final boolean themeSpecified;
 
     public static Builder builder() {
         return new Builder();
@@ -29,7 +32,8 @@ public final class ProfilePatch {
                 || phoneSpecified
                 || companyNameSpecified
                 || descriptionSpecified
-                || innSpecified;
+                || innSpecified
+                || themeSpecified;
     }
 
     public static final class Builder {
@@ -43,6 +47,8 @@ public final class ProfilePatch {
         private boolean descriptionSpecified;
         private String inn;
         private boolean innSpecified;
+        private ThemePreference theme;
+        private boolean themeSpecified;
 
         public Builder fullName(String fullName) {
             this.fullName = fullName;
@@ -74,6 +80,12 @@ public final class ProfilePatch {
             return this;
         }
 
+        public Builder theme(ThemePreference theme) {
+            this.theme = theme;
+            this.themeSpecified = true;
+            return this;
+        }
+
         public ProfilePatch build() {
             return new ProfilePatch(
                     fullName,
@@ -85,7 +97,9 @@ public final class ProfilePatch {
                     description,
                     descriptionSpecified,
                     inn,
-                    innSpecified
+                    innSpecified,
+                    theme,
+                    themeSpecified
             );
         }
     }

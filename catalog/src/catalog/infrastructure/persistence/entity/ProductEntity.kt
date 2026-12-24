@@ -52,7 +52,25 @@ class ProductEntity(
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 50)
-    var status: ProductStatus = ProductStatus.ACTIVE
+    var status: ProductStatus = ProductStatus.ACTIVE,
+
+    @Column(name = "rating_avg", nullable = false)
+    var ratingAvg: Double = 0.0,
+
+    @Column(name = "reviews_count", nullable = false)
+    var reviewsCount: Int = 0,
+
+    @Column(name = "favorites_count", nullable = false)
+    var favoritesCount: Int = 0,
+
+    @Column(name = "moderation_case_id")
+    var moderationCaseId: UUID? = null,
+
+    @Column(name = "moderation_comment", columnDefinition = "TEXT")
+    var moderationComment: String? = null,
+
+    @Column(name = "blocked_reason", columnDefinition = "TEXT")
+    var blockedReason: String? = null
 ) {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id", insertable = false, updatable = false)

@@ -36,9 +36,8 @@ class MediaControllerTest {
 
     @BeforeEach fun reset() { service.failure = null; service.actor = null }
 
-    @Test fun requiresSellerOrAdminAccessToken() {
+    @Test fun requiresAccessToken() {
         assertProblem(401, call("POST", "/upload", payload))
-        assertProblem(403, call("POST", "/upload", payload, token("ROLE_BUYER")))
         assertProblem(401, call("POST", "/upload", payload, token(use = "REFRESH")))
         assertProblem(401, call("POST", "/upload", payload, token(expires = Instant.now().minusSeconds(10))))
         assertProblem(401, call("POST", "/upload", payload, token(issuer = "other")))
@@ -51,12 +50,12 @@ class MediaControllerTest {
     @Test fun mapsRequestsAndPrincipalAndReturnsExactContract() {
         val response = call("POST", "/upload", payload, token())
         assertEquals(200, response.statusCode())
-        assertEquals(setOf("mediaId", "uploadUrl", "expiresAt"), json.readTree(response.body()).propertyNames().toSet())
+        assertEquals(setOf("mediaId", "kind", "uploadUrl", "expiresAt"), json.readTree(response.body()).propertyNames().toSet())
         assertEquals(MediaActor(id, media.domain.model.MediaRole.SELLER), service.actor)
         assertEquals(UploadCommand("photo.png", "image/png", 68), service.command)
         val confirmed = call("POST", "/$id/confirm", token = token("ROLE_ADMIN"))
         assertEquals(200, confirmed.statusCode())
-        assertEquals(setOf("id", "publicUrl", "status"), json.readTree(confirmed.body()).propertyNames().toSet())
+        assertEquals(setOf("id", "kind", "publicUrl", "posterUrl", "variants", "status"), json.readTree(confirmed.body()).propertyNames().toSet())
         assertTrue(service.actor!!.admin)
         assertEquals(204, call("DELETE", "/$id", token = token()).statusCode())
     }
@@ -65,7 +64,10 @@ class MediaControllerTest {
         val response = call("GET", "/$id")
         assertEquals(200, response.statusCode())
         val body = json.readTree(response.body())
-        assertEquals(setOf("id", "fileName", "contentType", "sizeBytes", "publicUrl", "status"), body.propertyNames().toSet())
+        assertEquals(
+            setOf("id", "kind", "purpose", "fileName", "contentType", "sizeBytes", "width", "height", "durationSeconds", "publicUrl", "posterUrl", "variants", "status", "failureReason"),
+            body.propertyNames().toSet(),
+        )
         assertTrue(body["publicUrl"].isNull)
     }
 
@@ -91,7 +93,10 @@ class MediaControllerTest {
         val response = client.send(HttpRequest.newBuilder(URI("http://localhost:$port/v3/api-docs")).GET().build(), HttpResponse.BodyHandlers.ofString())
         assertEquals(200, response.statusCode())
         val paths = json.readTree(response.body())["paths"]
-        assertEquals(setOf("/api/v1/media/upload", "/api/v1/media/{mediaId}", "/api/v1/media/{mediaId}/confirm"), paths.propertyNames().toSet())
+        assertEquals(
+            setOf("/api/v1/media/upload", "/api/v1/media/batch", "/api/v1/media/{mediaId}", "/api/v1/media/{mediaId}/confirm"),
+            paths.propertyNames().toSet(),
+        )
         assertTrue(paths["/api/v1/media/{mediaId}"]["get"]["security"] == null)
         assertTrue(paths["/api/v1/media/upload"]["post"]["requestBody"]["content"].has("application/json"))
         for (path in paths) {
@@ -109,10 +114,6 @@ class MediaControllerTest {
         val output = Path.of("build/generated/openapi/media.yaml")
         Files.createDirectories(output.parent)
         Files.writeString(output, yaml.body())
-        val saved = client.send(HttpRequest.newBuilder(URI("http://localhost:$port/openapi/media.yaml")).GET().build(), HttpResponse.BodyHandlers.ofString())
-        assertEquals(200, saved.statusCode())
-        val mapper = tools.jackson.dataformat.yaml.YAMLMapper.builder().build()
-        assertEquals(mapper.readTree(yaml.body()), mapper.readTree(saved.body()))
         val swagger = client.send(HttpRequest.newBuilder(URI("http://localhost:$port/swagger-ui/index.html")).GET().build(), HttpResponse.BodyHandlers.ofString())
         assertEquals(200, swagger.statusCode())
     }

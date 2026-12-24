@@ -5,6 +5,7 @@ import catalog.web.dto.error.ProblemResponse
 import io.swagger.v3.oas.annotations.Hidden
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.*
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.web.bind.annotation.*
 import java.security.MessageDigest
 import java.time.Instant
@@ -16,6 +17,7 @@ import java.util.UUID
 @RequestMapping("/internal/media")
 class MediaUsageController(
     private val images: ProductImageRepository,
+    private val jdbc: JdbcTemplate,
     @Value("\${catalog.media.internal-token:}") private val token: String,
 ) {
     @GetMapping("/{mediaId}/usage")
@@ -25,7 +27,9 @@ class MediaUsageController(
                 ProblemResponse("about:blank", "Forbidden", 403, "Internal service token required", "/internal/media/$mediaId/usage", Instant.now()),
             )
         }
-        return ResponseEntity.ok(UsageResponse(images.existsByIdMediaId(mediaId)))
+        val usedInProduct = images.existsByIdMediaId(mediaId)
+        val usedInReview = (jdbc.queryForObject("SELECT count(*) FROM catalog.review_media WHERE media_id = ?", Long::class.java, mediaId) ?: 0L) > 0L
+        return ResponseEntity.ok(UsageResponse(usedInProduct || usedInReview))
     }
 
     data class UsageResponse(val inUse: Boolean)

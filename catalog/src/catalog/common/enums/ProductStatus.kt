@@ -13,7 +13,10 @@ package catalog.common.enums
  * @see catalog.domain.model.ProductModel
  */
 enum class ProductStatus {
+    PENDING_MODERATION,
     ACTIVE,
     HIDDEN,
+    REJECTED,
+    BLOCKED,
     ARCHIVED,
 }

@@ -283,6 +283,12 @@ class PublicCatalogService(
             } else {
                 compareByDescending { it.product.price }
             }
+            "rating" -> {
+                val effectiveRating: (ScoredProduct) -> Double = {
+                    if (it.product.reviewsCount > 0) it.product.ratingAvg else DEFAULT_SORT_RATING
+                }
+                if (sort.ascending) compareBy(effectiveRating) else compareByDescending(effectiveRating)
+            }
             else -> if (sort.ascending) {
                 compareBy<ScoredProduct> { it.product.createdAt }
             } else {
@@ -319,6 +325,7 @@ class PublicCatalogService(
     )
 
     private companion object {
+        const val DEFAULT_SORT_RATING = 2.5
         val CATEGORY_ORDER = compareBy<CategoryModel> { it.sortOrder }.thenBy { it.name }.thenBy { it.id }
     }
 }

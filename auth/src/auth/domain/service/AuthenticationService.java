@@ -13,6 +13,10 @@ import auth.domain.model.TokenPair;
 import auth.domain.model.TokenUse;
 import auth.domain.model.UserModel;
 import auth.domain.repository.UserModelRepository;
+import auth.domain.repository.UserRestrictionRepository;
+import auth.common.enums.UserRestrictionType;
+import auth.domain.model.UserRestriction;
+import auth.exception.AccountBannedException;
 import auth.exception.EmailAlreadyUsedException;
 import auth.exception.InvalidCredentialsException;
 import auth.exception.UserNotFoundException;
@@ -39,6 +43,7 @@ public final class AuthenticationService {
     private final PasswordPolicy passwordPolicy;
     private final InnPolicy innPolicy;
     private final UserProfileMapper profiles;
+    private final UserRestrictionRepository restrictions;
     private final String rejectionHash;
 
     public AuthenticationService(
@@ -52,6 +57,21 @@ public final class AuthenticationService {
             InnPolicy innPolicy,
             UserProfileMapper profiles
     ) {
+        this(users, passwordEncoder, tokenService, idGenerator, clock, emailPolicy, passwordPolicy, innPolicy, profiles, null);
+    }
+
+    public AuthenticationService(
+            UserModelRepository users,
+            PasswordEncoder passwordEncoder,
+            TokenService tokenService,
+            IdGenerator idGenerator,
+            Clock clock,
+            EmailPolicy emailPolicy,
+            PasswordPolicy passwordPolicy,
+            InnPolicy innPolicy,
+            UserProfileMapper profiles,
+            UserRestrictionRepository restrictions
+    ) {
         this.users = Objects.requireNonNull(users, "users");
         this.passwordEncoder = Objects.requireNonNull(passwordEncoder, "passwordEncoder");
         this.tokenService = Objects.requireNonNull(tokenService, "tokenService");
@@ -61,6 +81,7 @@ public final class AuthenticationService {
         this.passwordPolicy = Objects.requireNonNull(passwordPolicy, "passwordPolicy");
         this.innPolicy = Objects.requireNonNull(innPolicy, "innPolicy");
         this.profiles = Objects.requireNonNull(profiles, "profiles");
+        this.restrictions = restrictions;
         this.rejectionHash = passwordEncoder.encode(TIMING_EQUALIZER);
     }
 
@@ -140,6 +161,12 @@ public final class AuthenticationService {
     }
 
     private AuthSession openSession(UserModel user) {
+        if (restrictions != null) {
+            UserRestriction ban = restrictions.findActiveByUserIdAndType(user.getId(), UserRestrictionType.LOGIN, clock.instant());
+            if (ban != null) {
+                throw new AccountBannedException(ban.getReason(), ban.getCreatedAt(), ban.getExpiresAt());
+            }
+        }
         TokenPair tokens = tokenService.issue(user);
         return new AuthSession(tokens.getAccessToken(), tokens.getRefreshToken(), profiles.toProfile(user));
     }

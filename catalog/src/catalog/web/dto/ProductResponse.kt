@@ -27,12 +27,20 @@ data class ProductResponse(
     val categorySlug: String,
     @field:Schema(description = "Изображения в порядке показа, пустой массив если изображений нет")
     val images: List<ProductImageResponse>,
+    @field:Schema(description = "Элементы слайдера (изображения и видео) в порядке показа")
+    val media: List<ProductMediaItem> = emptyList(),
     @field:Schema(description = "Идентификатор аккаунта продавца, совпадает с sub его JWT", example = "00000000-0000-0000-0000-000000000010")
     val sellerId: UUID,
     @field:Schema(description = "Название магазина или null, если Auth не нашёл продавца", example = "Книжный магазин", types = ["string", "null"])
     val companyName: String?,
     @field:Schema(description = "Описание магазина или null", example = "Магазин книг", types = ["string", "null"])
     val sellerDescription: String?,
+    @field:Schema(description = "Средняя оценка товара")
+    val ratingAvg: Double = 0.0,
+    @field:Schema(description = "Количество видимых отзывов")
+    val reviewsCount: Int = 0,
+    @field:Schema(description = "Находится ли товар в избранном")
+    val isFavorite: Boolean = false,
     @field:Schema(description = "Время создания в формате ISO 8601", example = "2026-11-27T00:00:00Z")
     val createdAt: Instant,
     @field:Schema(description = "Время последнего изменения в формате ISO 8601", example = "2026-11-27T01:00:00Z")

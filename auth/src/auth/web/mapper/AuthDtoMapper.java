@@ -68,6 +68,9 @@ public class AuthDtoMapper {
         if (request.isInnSpecified()) {
             builder.inn(request.getInn());
         }
+        if (request.isThemeSpecified()) {
+            builder.theme(request.getTheme());
+        }
         return builder.build();
     }
 
@@ -91,6 +94,7 @@ public class AuthDtoMapper {
                 .inn(profile.getInn())
                 .description(profile.getDescription())
                 .department(profile.getDepartment())
+                .theme(profile.getTheme())
                 .createdAt(profile.getCreatedAt())
                 .updatedAt(profile.getUpdatedAt())
                 .build();

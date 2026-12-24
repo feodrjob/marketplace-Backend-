@@ -23,6 +23,7 @@ catalog:
     internal-token: ${MEDIA_CATALOG_INTERNAL_TOKEN:}
   auth:
     base-url: ${CATALOG_AUTH_BASE_URL:${AUTH_BASE_URL:http://localhost:8081}}
+    internal-token: ${AUTH_INTERNAL_TOKEN:}
     connect-timeout: ${CATALOG_AUTH_CONNECT_TIMEOUT:2s}
     read-timeout: ${CATALOG_AUTH_READ_TIMEOUT:3s}
   search:

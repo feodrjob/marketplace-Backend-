@@ -10,6 +10,7 @@ services:
       - "${BACKEND_BIND:-127.0.0.1}:${BACKEND_PORT:-8080}:8081"
     environment:
       AUTH_JWT_SECRET: "${AUTH_JWT_SECRET:-marketplace-auth-default-secret-key-for-development-32bytes!}"
+      AUTH_INTERNAL_TOKEN: "${AUTH_INTERNAL_TOKEN:-}"
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/marketplace
       SPRING_DATASOURCE_USERNAME: marketplace
       SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
@@ -37,6 +38,7 @@ services:
       CATALOG_COMMERCE_BASE_URL: http://commerce:8084
       CATALOG_COMMERCE_INTERNAL_TOKEN: "${CATALOG_COMMERCE_INTERNAL_TOKEN:-}"
       CATALOG_AUTH_BASE_URL: http://auth:8081
+      AUTH_INTERNAL_TOKEN: "${AUTH_INTERNAL_TOKEN:-}"
       AUTH_JWT_SECRET: "${AUTH_JWT_SECRET:-marketplace-auth-default-secret-key-for-development-32bytes!}"
       MEDIA_CATALOG_INTERNAL_TOKEN: "${MEDIA_CATALOG_INTERNAL_TOKEN:?Set MEDIA_CATALOG_INTERNAL_TOKEN in .env}"
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/marketplace?currentSchema=catalog,public
@@ -65,6 +67,7 @@ services:
       - "${MEDIA_BIND:-127.0.0.1}:${MEDIA_PORT:-8082}:8082"
     environment:
       AUTH_JWT_SECRET: "${AUTH_JWT_SECRET:-marketplace-auth-default-secret-key-for-development-32bytes!}"
+      AUTH_INTERNAL_TOKEN: "${AUTH_INTERNAL_TOKEN:-}"
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/marketplace
       SPRING_DATASOURCE_USERNAME: marketplace
       SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
@@ -76,6 +79,8 @@ services:
       MEDIA_CORS_ALLOWED_ORIGINS: "${MEDIA_CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3000}"
       MEDIA_CATALOG_BASE_URL: http://catalog:8083
       MEDIA_CATALOG_INTERNAL_TOKEN: "${MEDIA_CATALOG_INTERNAL_TOKEN:?Set MEDIA_CATALOG_INTERNAL_TOKEN in .env}"
+      MEDIA_IMGPROXY_BASE_URL: "${MEDIA_IMGPROXY_BASE_URL:-http://localhost:8085}"
+      MEDIA_FFMPEG_ENABLED: "${MEDIA_FFMPEG_ENABLED:-true}"
     depends_on:
       db:
         condition: service_healthy
@@ -134,6 +139,26 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
+
+  imgproxy:
+    image: darthsim/imgproxy:v3.27.2
+    restart: unless-stopped
+    ports:
+      - "${MEDIA_BIND:-127.0.0.1}:${IMGPROXY_PORT:-8085}:8080"
+    environment:
+      IMGPROXY_ENABLE_WEBP_DETECTION: "true"
+      IMGPROXY_AUTO_WEBP: "true"
+      IMGPROXY_ALLOWED_SOURCES: "http://minio:9000/,http://localhost:9000/,https://"
+      IMGPROXY_MAX_SRC_RESOLUTION: "50"
+      IMGPROXY_DOWNLOAD_TIMEOUT: "10"
+    depends_on:
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "imgproxy", "health"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
 
   db:
     image: postgres:17-alpine

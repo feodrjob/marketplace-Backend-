@@ -1,6 +1,7 @@
 package auth.infrastructure.persistence.entity;
 
 import auth.common.enums.Role;
+import auth.common.enums.ThemePreference;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -59,6 +60,11 @@ public class UserEntity implements Persistable<UUID> {
 
     @Column(name = "department", length = 255)
     private String department;
+
+    @Enumerated(EnumType.STRING)
+    @Builder.Default
+    @Column(name = "theme", nullable = false, length = 16)
+    private ThemePreference theme = ThemePreference.SYSTEM;
 
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private BuyerProfileEntity buyerProfile;

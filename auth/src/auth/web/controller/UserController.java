@@ -3,15 +3,19 @@ package auth.web.controller;
 import auth.domain.model.ProfilePatch;
 import auth.domain.model.UpdateProfileCommand;
 import auth.domain.model.UserProfile;
+import auth.domain.model.UserRestrictionState;
+import auth.domain.service.UserRestrictionService;
 import auth.domain.service.UserService;
 import auth.exception.InvalidTokenException;
 import auth.web.dto.user.UpdateProfileRequest;
 import auth.web.dto.user.UserProfileResponse;
+import auth.web.dto.user.UserRestrictionResponse;
 import auth.web.mapper.AuthDtoMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,7 +27,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/users")
-@RequiredArgsConstructor
 @Tag(name = "Users", description = "Собственный профиль аккаунта")
 public class UserController {
 
@@ -31,6 +34,22 @@ public class UserController {
 
     private final UserService userService;
     private final AuthDtoMapper mapper;
+    private final ObjectProvider<UserRestrictionService> restrictionServiceProvider;
+
+    public UserController(UserService userService, AuthDtoMapper mapper) {
+        this(userService, mapper, null);
+    }
+
+    @Autowired
+    public UserController(
+            UserService userService,
+            AuthDtoMapper mapper,
+            ObjectProvider<UserRestrictionService> restrictionServiceProvider
+    ) {
+        this.userService = userService;
+        this.mapper = mapper;
+        this.restrictionServiceProvider = restrictionServiceProvider;
+    }
 
     @GetMapping("/me")
     @Operation(summary = "Получить собственный профиль", description = "Доступен аккаунтам BUYER, SELLER и ADMIN с действующим access JWT.")
@@ -41,11 +60,11 @@ public class UserController {
     ) {
         String token = extractBearerToken(authHeader);
         UserProfile profile = userService.getProfile(token);
-        return ResponseEntity.ok(mapper.toResponse(profile));
+        return ResponseEntity.ok(enrich(mapper.toResponse(profile)));
     }
 
     @PatchMapping("/me")
-    @Operation(summary = "Обновить собственный профиль", description = "BUYER может изменить fullName и phone. SELLER может изменить companyName и description. ADMIN не имеет редактируемых полей.")
+    @Operation(summary = "Обновить собственный профиль", description = "BUYER может изменить fullName, phone и theme. SELLER может изменить companyName, description и theme. ADMIN может изменить theme.")
     @ApiResponse(responseCode = "200", description = "Обновлённый профиль пользователя.")
     @ApiResponse(responseCode = "400", description = "Некорректный JSON.")
     @ApiResponse(responseCode = "401", description = "Access JWT отсутствует или недействителен.")
@@ -57,7 +76,19 @@ public class UserController {
         String token = extractBearerToken(authHeader);
         ProfilePatch patch = mapper.toPatch(request);
         UserProfile updated = userService.updateProfile(new UpdateProfileCommand(token, patch));
-        return ResponseEntity.ok(mapper.toResponse(updated));
+        return ResponseEntity.ok(enrich(mapper.toResponse(updated)));
+    }
+
+    private UserProfileResponse enrich(UserProfileResponse response) {
+        UserRestrictionService service = restrictionServiceProvider == null ? null : restrictionServiceProvider.getIfAvailable();
+        if (service != null && response.getId() != null) {
+            UserRestrictionState state = service.getState(response.getId());
+            response.setStatus(state.getStatus());
+            response.setRestrictions(
+                    state.getRestrictions().stream().map(UserRestrictionResponse::from).toList()
+            );
+        }
+        return response;
     }
 
     private String extractBearerToken(String authHeader) {

@@ -98,7 +98,7 @@ class ProductListingQuery(
         const val DEFAULT_SIZE = 20
 
         private val FIELDS = setOf("price", "sellerId", "category", "categoryId")
-        private val SORT_FIELDS = setOf("price", "createdAt")
+        private val SORT_FIELDS = setOf("price", "createdAt", "rating")
         private val SORT_DIRECTIONS = setOf("asc", "desc")
 
         /**

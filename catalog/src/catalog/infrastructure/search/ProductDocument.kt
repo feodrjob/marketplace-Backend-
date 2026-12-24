@@ -47,6 +47,12 @@ data class ProductDocument(
     @Field(type = FieldType.Integer)
     val stock: Int = 0,
 
+    @Field(type = FieldType.Double)
+    val ratingAvg: Double = 0.0,
+
+    @Field(type = FieldType.Integer)
+    val reviewsCount: Int = 0,
+
     @Field(type = FieldType.Date)
     val createdAt: Instant,
 ) {
