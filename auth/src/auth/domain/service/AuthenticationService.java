@@ -12,6 +12,7 @@ import auth.domain.model.TokenClaims;
 import auth.domain.model.TokenPair;
 import auth.domain.model.TokenUse;
 import auth.domain.model.UserModel;
+import auth.domain.repository.BonusWalletOpener;
 import auth.domain.repository.UserModelRepository;
 import auth.domain.repository.UserRestrictionRepository;
 import auth.common.enums.UserRestrictionType;
@@ -44,6 +45,7 @@ public final class AuthenticationService {
     private final InnPolicy innPolicy;
     private final UserProfileMapper profiles;
     private final UserRestrictionRepository restrictions;
+    private final BonusWalletOpener wallets;
     private final String rejectionHash;
 
     public AuthenticationService(
@@ -57,7 +59,22 @@ public final class AuthenticationService {
             InnPolicy innPolicy,
             UserProfileMapper profiles
     ) {
-        this(users, passwordEncoder, tokenService, idGenerator, clock, emailPolicy, passwordPolicy, innPolicy, profiles, null);
+        this(users, passwordEncoder, tokenService, idGenerator, clock, emailPolicy, passwordPolicy, innPolicy, profiles, null, buyerId -> { });
+    }
+
+    public AuthenticationService(
+            UserModelRepository users,
+            PasswordEncoder passwordEncoder,
+            TokenService tokenService,
+            IdGenerator idGenerator,
+            Clock clock,
+            EmailPolicy emailPolicy,
+            PasswordPolicy passwordPolicy,
+            InnPolicy innPolicy,
+            UserProfileMapper profiles,
+            BonusWalletOpener wallets
+    ) {
+        this(users, passwordEncoder, tokenService, idGenerator, clock, emailPolicy, passwordPolicy, innPolicy, profiles, null, wallets);
     }
 
     public AuthenticationService(
@@ -72,6 +89,22 @@ public final class AuthenticationService {
             UserProfileMapper profiles,
             UserRestrictionRepository restrictions
     ) {
+        this(users, passwordEncoder, tokenService, idGenerator, clock, emailPolicy, passwordPolicy, innPolicy, profiles, restrictions, buyerId -> { });
+    }
+
+    public AuthenticationService(
+            UserModelRepository users,
+            PasswordEncoder passwordEncoder,
+            TokenService tokenService,
+            IdGenerator idGenerator,
+            Clock clock,
+            EmailPolicy emailPolicy,
+            PasswordPolicy passwordPolicy,
+            InnPolicy innPolicy,
+            UserProfileMapper profiles,
+            UserRestrictionRepository restrictions,
+            BonusWalletOpener wallets
+    ) {
         this.users = Objects.requireNonNull(users, "users");
         this.passwordEncoder = Objects.requireNonNull(passwordEncoder, "passwordEncoder");
         this.tokenService = Objects.requireNonNull(tokenService, "tokenService");
@@ -82,6 +115,7 @@ public final class AuthenticationService {
         this.innPolicy = Objects.requireNonNull(innPolicy, "innPolicy");
         this.profiles = Objects.requireNonNull(profiles, "profiles");
         this.restrictions = restrictions;
+        this.wallets = Objects.requireNonNull(wallets, "wallets");
         this.rejectionHash = passwordEncoder.encode(TIMING_EQUALIZER);
     }
 
@@ -99,6 +133,7 @@ public final class AuthenticationService {
                 TextValues.trimToNull(command.getPhone()),
                 clock.instant()
         );
+        wallets.open(user.getId());
         return openSession(users.save(user));
     }
 

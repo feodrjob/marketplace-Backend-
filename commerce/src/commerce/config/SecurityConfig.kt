@@ -55,7 +55,7 @@ class SecurityConfig {
         }
         .authorizeHttpRequests {
             it.requestMatchers("/v3/api-docs/**", "/v3/api-docs.yaml", "/swagger-ui/**", "/swagger-ui.html", "/openapi/**", "/error").permitAll()
-                .requestMatchers("/internal/orders/**").permitAll()
+                .requestMatchers("/internal/orders/**", "/internal/wallets/**").permitAll()
                 .requestMatchers("/api/v1/cart/**", "/api/v1/wallet/**", "/api/v1/orders/**").hasRole("BUYER")
                 .requestMatchers("/api/v1/seller/**").hasRole("SELLER")
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")

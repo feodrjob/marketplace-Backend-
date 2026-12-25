@@ -25,3 +25,6 @@ spring:
 auth:
   catalog:
     internal-token: ${AUTH_INTERNAL_TOKEN:}
+  commerce:
+    base-url: ${AUTH_COMMERCE_BASE_URL:http://localhost:8084}
+    internal-token: ${CATALOG_COMMERCE_INTERNAL_TOKEN:}

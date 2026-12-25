@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -69,6 +70,7 @@ class AuthenticationServiceTest {
         assertFalse(stored.toString().contains(stored.getPasswordHash()));
         assertEquals(Role.BUYER, fixture.tokens.verify(session.getAccessToken(), TokenUse.ACCESS).getRole());
         assertEquals(profile.getId(), fixture.tokens.verify(session.getRefreshToken(), TokenUse.REFRESH).getUserId());
+        assertEquals(List.of(stored.getId()), fixture.wallets.opened);
     }
 
     @Test

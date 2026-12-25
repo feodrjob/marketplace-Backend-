@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import auth.exception.InnAlreadyUsedException;
+import auth.exception.WalletOpenException;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -117,6 +118,15 @@ public class GlobalExceptionHandler {
                 exception.getMessage(),
                 request
         );
+    }
+
+    // Возвращаем 503, если Commerce не открыл бонусный счёт.
+    @ExceptionHandler(WalletOpenException.class)
+    public ResponseEntity<ProblemResponse> handleWalletOpen(
+            WalletOpenException exception,
+            HttpServletRequest request
+    ) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable", exception.getMessage(), request);
     }
 
     // Возвращаем 404 для отсутствующего магазина.
