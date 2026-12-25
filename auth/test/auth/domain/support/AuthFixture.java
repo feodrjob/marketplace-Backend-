@@ -27,6 +27,7 @@ public final class AuthFixture {
     public final TokenService tokens;
     public final AuthenticationService authentication;
     public final UserService userService;
+    public final RecordingBonusWalletOpener wallets = new RecordingBonusWalletOpener();
 
     public AuthFixture() {
         IdGenerator ids = new UuidIdGenerator();
@@ -42,7 +43,8 @@ public final class AuthFixture {
                 new EmailPolicy(),
                 new PasswordPolicy(),
                 new InnPolicy(),
-                profiles
+                profiles,
+                wallets
         );
         this.userService = new UserService(users, tokens, clock, profiles);
     }

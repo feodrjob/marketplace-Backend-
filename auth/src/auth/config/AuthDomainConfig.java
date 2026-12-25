@@ -2,6 +2,7 @@ package auth.config;
 
 import auth.domain.mapper.UserProfileMapper;
 import auth.domain.model.TokenSettings;
+import auth.domain.repository.BonusWalletOpener;
 import auth.domain.repository.UserModelRepository;
 import auth.domain.repository.UserRestrictionRepository;
 import org.springframework.beans.factory.ObjectProvider;
@@ -103,7 +104,8 @@ public class AuthDomainConfig {
             PasswordPolicy passwordPolicy,
             InnPolicy innPolicy,
             UserProfileMapper profiles,
-            ObjectProvider<UserRestrictionRepository> restrictions
+            ObjectProvider<UserRestrictionRepository> restrictions,
+            BonusWalletOpener wallets
     ) {
         return new AuthenticationService(
                 users,
@@ -115,7 +117,8 @@ public class AuthDomainConfig {
                 passwordPolicy,
                 innPolicy,
                 profiles,
-                restrictions.getIfAvailable()
+                restrictions.getIfAvailable(),
+                wallets
         );
     }
 

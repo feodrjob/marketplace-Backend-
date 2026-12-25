@@ -1,6 +1,7 @@
 package auth.web;
 
 import auth.common.enums.Role;
+import auth.domain.support.RecordingBonusWalletOpener;
 import auth.infrastructure.persistence.entity.UserEntity;
 import auth.infrastructure.persistence.repository.DatabaseUnitTestConfiguration;
 import auth.infrastructure.persistence.repository.UserRepository;
@@ -64,19 +65,23 @@ class Epic1AuthIntegrationTest extends DatabaseUnitTestConfiguration {
     @Autowired
     private UserRepository users;
 
+    @Autowired
+    private RecordingBonusWalletOpener wallets;
+
     @Nested
     @DisplayName("US-1.1. Регистрация покупателя")
     class BuyerRegistration {
 
         @Test
-        @DisplayName("AC 1: успешная регистрация создаёт аккаунт BUYER и не открывает бонусный счёт")
-        void createsBuyerAccountWithoutBonusWallet() throws Exception {
+        @DisplayName("AC 1: успешная регистрация создаёт аккаунт BUYER и открывает бонусный счёт в Commerce")
+        void createsBuyerAccountAndOpensBonusWallet() throws Exception {
             Session session = registerBuyer(email(), PASSWORD, null, null);
 
             assertEquals("BUYER", session.profile.get("role").asText());
             assertFalse(session.profile.has("balance"));
             assertFalse(session.profile.has("bonusBalance"));
             assertEquals(Role.BUYER, stored(session.email).getRole());
+            assertTrue(wallets.opened.contains(UUID.fromString(session.profile.get("id").asText())));
         }
 
         @Test

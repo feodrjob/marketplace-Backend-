@@ -26,6 +26,8 @@ class WalletService(
     private val txRunner: TransactionRunner,
     private val clock: Clock = Clock.systemUTC(),
 ) {
+    fun openWallet(buyerId: UUID): WalletModel = wallets.findOrCreate(buyerId, clock.instant())
+
     fun getWallet(buyerId: UUID): WalletModel = wallets.findOrCreate(buyerId, clock.instant())
 
     fun listTransactions(buyerId: UUID, query: BonusTransactionQuery): BonusTransactionPage =
