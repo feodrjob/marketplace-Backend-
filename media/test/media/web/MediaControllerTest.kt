@@ -60,6 +60,12 @@ class MediaControllerTest {
         assertEquals(204, call("DELETE", "/$id", token = token()).statusCode())
     }
 
+    @Test fun returnsBatchMetadata() {
+        val response = call("POST", "/batch", """{"mediaIds":["$id"]}""")
+        assertEquals(200, response.statusCode(), response.body())
+        assertEquals(id.toString(), json.readTree(response.body())["items"][0]["id"].asText())
+    }
+
     @Test fun returnsPublicMetadataWithoutInternalFields() {
         val response = call("GET", "/$id")
         assertEquals(200, response.statusCode())

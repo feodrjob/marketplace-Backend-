@@ -83,6 +83,31 @@ class ElasticsearchProductSearchRepositoryTest : ElasticsearchUnitTestConfigurat
         )
         assertEquals(listOf(UUID.fromString(expensive.id)), paged.productIds)
         assertEquals(3, paged.total)
+
+        val rated = doc("00000000-0000-0000-0000-000000000204", "Рейтинг", null, 12L, booksId, "books", true, sellerA)
+        indexRepository.saveAll(listOf(rated), refresh = true)
+        val unpaged = searchRepository.search(
+            ProductListingQuery(
+                null, 10, 20, emptySet(), emptySet(), emptySet(), setOf("auto"), emptySet(), setOf(autoId),
+                catalog.domain.model.ProductSort("rating", false), 0, 10, true,
+            ),
+        )
+        assertTrue(unpaged.productIds.isNotEmpty())
+        val ratingAsc = searchRepository.search(
+            ProductListingQuery.parse(sort = "rating,asc", size = "10"),
+        )
+        assertTrue(ratingAsc.total >= 1)
+        val excludedSlug = searchRepository.search(
+            ProductListingQuery.parse(filters = listOf(ProductFilterClause("category", "auto", true))),
+        )
+        assertTrue(UUID.fromString(wheel.id) !in excludedSlug.productIds)
+        val excludedId = searchRepository.search(
+            ProductListingQuery.parse(filters = listOf(ProductFilterClause("categoryId", autoId.toString(), true))),
+        )
+        assertTrue(UUID.fromString(wheel.id) !in excludedId.productIds)
+        indexRepository.saveAll(emptyList())
+        indexRepository.refresh()
+        indexRepository.deleteById(UUID.fromString(rated.id))
     }
 
     @Test
