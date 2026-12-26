@@ -61,5 +61,50 @@ class CommerceQueryMapperTest {
         assertEquals(key, mapper.requireIdempotencyKey(" $key "))
         assertThrows(InvalidCommerceQueryException::class.java) { mapper.requireIdempotencyKey(null) }
         assertThrows(InvalidCommerceQueryException::class.java) { mapper.requireIdempotencyKey("not-a-uuid") }
+        assertThrows(InvalidCommerceQueryException::class.java) { mapper.requireIdempotencyKey("  ") }
+    }
+
+    @Test
+    fun coversRemainingSortPageAndFilterBranches() {
+        val defaults = mapper.buyerOrderQuery(MockHttpServletRequest())
+        assertEquals(OrderSort.CREATED_AT_DESC, defaults.sort)
+        assertEquals(0, defaults.page)
+        assertEquals(20, defaults.size)
+
+        val createdAsc = MockHttpServletRequest().apply { addParameter("sort", "createdAt,asc") }
+        assertEquals(OrderSort.CREATED_AT_ASC, mapper.buyerOrderQuery(createdAsc).sort)
+        val amountDesc = MockHttpServletRequest().apply { addParameter("sort", "totalAmount,desc") }
+        assertEquals(OrderSort.TOTAL_AMOUNT_DESC, mapper.adminOrderQuery(amountDesc).sort)
+        val sellerAmount = MockHttpServletRequest().apply { addParameter("sort", "totalAmount,desc") }
+        assertThrows(InvalidCommerceQueryException::class.java) { mapper.sellerOrderQuery(sellerAmount) }
+        val badSort = MockHttpServletRequest().apply { addParameter("sort", "price,asc") }
+        assertThrows(InvalidCommerceQueryException::class.java) { mapper.buyerOrderQuery(badSort) }
+
+        val badPage = MockHttpServletRequest().apply { addParameter("page", "-1") }
+        assertThrows(InvalidCommerceQueryException::class.java) { mapper.buyerOrderQuery(badPage) }
+        val badSize = MockHttpServletRequest().apply { addParameter("size", "101") }
+        assertThrows(InvalidCommerceQueryException::class.java) { mapper.sellerOrderQuery(badSize) }
+        val badStatus = MockHttpServletRequest().apply { addParameter("f[status]", "PAID,") }
+        assertThrows(InvalidCommerceQueryException::class.java) { mapper.buyerOrderQuery(badStatus) }
+        val unknownStatus = MockHttpServletRequest().apply { addParameter("f[status]", "SHIPPED") }
+        assertThrows(InvalidCommerceQueryException::class.java) { mapper.adminOrderQuery(unknownStatus) }
+        val badUuid = MockHttpServletRequest().apply { addParameter("f[sellerId]", "nope") }
+        assertThrows(InvalidCommerceQueryException::class.java) { mapper.adminOrderQuery(badUuid) }
+        val emptyUuid = MockHttpServletRequest().apply { addParameter("f[buyerId]", ",") }
+        assertThrows(InvalidCommerceQueryException::class.java) { mapper.adminOrderQuery(emptyUuid) }
+        val badRange = MockHttpServletRequest().apply { addParameter("f[createdAt]", "2026-01-01T00:00:00Z") }
+        assertThrows(InvalidCommerceQueryException::class.java) { mapper.adminOrderQuery(badRange) }
+        val emptyRange = MockHttpServletRequest().apply { addParameter("f[createdAt]", ",") }
+        assertThrows(InvalidCommerceQueryException::class.java) { mapper.adminOrderQuery(emptyRange) }
+        val badInstant = MockHttpServletRequest().apply { addParameter("f[createdAt]", "yesterday,") }
+        assertThrows(InvalidCommerceQueryException::class.java) { mapper.adminOrderQuery(badInstant) }
+        val openStart = MockHttpServletRequest().apply { addParameter("f[createdAt]", ",2026-12-01T00:00:00Z") }
+        assertEquals(Instant.parse("2026-12-01T00:00:00Z"), mapper.adminOrderQuery(openStart).createdTo)
+        val openEnd = MockHttpServletRequest().apply { addParameter("f[createdAt]", "2026-12-01T00:00:00Z,") }
+        assertEquals(Instant.parse("2026-12-01T00:00:00Z"), mapper.adminOrderQuery(openEnd).createdFrom)
+        val emptyOp = MockHttpServletRequest().apply { addParameter("f[operationType]", "") }
+        assertThrows(InvalidCommerceQueryException::class.java) { mapper.bonusTransactionQuery(emptyOp) }
+        val badOp = MockHttpServletRequest().apply { addParameter("f[operationType]", "CASH") }
+        assertThrows(InvalidCommerceQueryException::class.java) { mapper.bonusTransactionQuery(badOp) }
     }
 }

@@ -243,6 +243,22 @@ class ProductRepositoryTest : DatabaseUnitTestConfiguration() {
             )
             assertEquals(1L, priceFilteredPage.totalElements)
             assertEquals("Чистая архитектура", priceFilteredPage.content[0].title)
+
+            val minOnly = productRepository.findAll(
+                ProductSpecifications.storefrontActiveProducts(minPrice = 10000L),
+                PageRequest.of(0, 10),
+            )
+            assertEquals(1L, minOnly.totalElements)
+            val maxOnly = productRepository.findAll(
+                ProductSpecifications.storefrontActiveProducts(maxPrice = 5000L),
+                PageRequest.of(0, 10),
+            )
+            assertEquals(1L, maxOnly.totalElements)
+            val sellerOnly = productRepository.findAll(
+                ProductSpecifications.storefrontActiveProducts(sellerId = sellerId),
+                PageRequest.of(0, 10),
+            )
+            assertEquals(2L, sellerOnly.totalElements)
         }
 
         @Test

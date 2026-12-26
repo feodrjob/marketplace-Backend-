@@ -152,6 +152,17 @@ class CategoryControllerTest {
             .andExpect(jsonPath("$.detail").exists())
     }
 
+    // Проверяет неизвестный параметр запроса.
+    @Test
+    fun returns400ForUnknownQueryParameter() {
+        mockMvc.perform(
+            get("/api/v1/catalog/categories")
+                .param("unknown", "1")
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.status").value(400))
+    }
+
     // Проверяет неверный флаг дерева.
     @Test
     fun returns400ForInvalidTreeFlag() {

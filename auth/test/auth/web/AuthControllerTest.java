@@ -323,6 +323,16 @@ class AuthControllerTest {
         }
 
         @Test
+        @DisplayName("401: пустая refresh cookie")
+        void shouldReturn401WhenRefreshCookieBlank() throws Exception {
+            mockMvc.perform(post("/api/v1/auth/refresh")
+                            .cookie(new Cookie("refreshToken", " ")))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.status", is(401)))
+                    .andExpect(jsonPath("$.detail", is("Session is invalid or expired")));
+        }
+
+        @Test
         @DisplayName("401: недействительный или истёкший токен")
         void shouldReturn401WhenRefreshTokenIsInvalid() throws Exception {
             when(authenticationService.refresh(any(RefreshSessionCommand.class)))
@@ -358,6 +368,16 @@ class AuthControllerTest {
         @DisplayName("401: заголовок Authorization отсутствует")
         void shouldReturn401WhenAuthorizationHeaderMissing() throws Exception {
             mockMvc.perform(post("/api/v1/auth/logout"))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.status", is(401)))
+                    .andExpect(jsonPath("$.detail", is("Active access token required")));
+        }
+
+        @Test
+        @DisplayName("401: заголовок Authorization без Bearer")
+        void shouldReturn401WhenAuthorizationHeaderIsNotBearer() throws Exception {
+            mockMvc.perform(post("/api/v1/auth/logout")
+                            .header(HttpHeaders.AUTHORIZATION, "Token abc"))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.status", is(401)))
                     .andExpect(jsonPath("$.detail", is("Active access token required")));

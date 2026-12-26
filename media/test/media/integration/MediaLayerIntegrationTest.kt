@@ -33,6 +33,7 @@ import java.util.concurrent.CompletableFuture
 class MediaLayerIntegrationTest {
     @LocalServerPort private var port: Int = 0
     @Autowired private lateinit var jdbc: JdbcTemplate
+    @Autowired private lateinit var files: media.domain.repository.MediaRepository
     private val http = HttpClient.newHttpClient()
     private val json = JsonMapper.builder().build()
     private val owner = UUID.randomUUID()
@@ -118,6 +119,29 @@ class MediaLayerIntegrationTest {
         assertEquals(owner.toString(), json.readTree(response.body())["items"][0]["ownerId"].asText())
         assertEquals("PENDING", json.readTree(response.body())["items"][0]["status"].asText())
         assertFalse(json.readTree(call("GET", "/$id").body()).has("ownerId"))
+        val denied = http.send(
+            HttpRequest.newBuilder(URI("http://localhost:$port/api/v1/unknown")).header("Authorization", "Bearer ${token()}").GET().build(),
+            HttpResponse.BodyHandlers.ofString(),
+        )
+        assertEquals(403, denied.statusCode(), denied.body())
+        media.config.MediaDomainConfig().objectStorage(endpoint, endpoint, "minioadmin", "minioadmin", "coverage-bucket", true)
+        val legacy = UUID.randomUUID()
+        jdbc.update("ALTER TABLE media.media_files ALTER COLUMN kind DROP NOT NULL")
+        jdbc.update("ALTER TABLE media.media_files ALTER COLUMN purpose DROP NOT NULL")
+        jdbc.update(
+            """INSERT INTO media.media_files(id, owner_id, file_name, content_type, size_bytes, status, public_url, kind, purpose, created_at, expires_at)
+               VALUES (?, ?, 'legacy.png', 'image/png', 8, 'PENDING', NULL, NULL, NULL, now(), now() + interval '10 minutes')""",
+            legacy, owner,
+        )
+        assertEquals(200, call("GET", "/$legacy").statusCode())
+        jdbc.update("DELETE FROM media.media_files WHERE id=?", legacy)
+        jdbc.update("ALTER TABLE media.media_files ALTER COLUMN kind SET NOT NULL")
+        jdbc.update("ALTER TABLE media.media_files ALTER COLUMN purpose SET NOT NULL")
+        val batch = call("POST", "/batch", """{"mediaIds":["$id"]}""")
+        assertEquals(200, batch.statusCode(), batch.body())
+        assertThrows(media.exception.MediaException::class.java) {
+            files.withLocked(UUID.randomUUID()) { it }
+        }
     }
 
     private fun initiate(): tools.jackson.databind.JsonNode {
