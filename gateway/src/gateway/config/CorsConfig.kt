@@ -11,7 +11,7 @@ import org.springframework.web.filter.CorsFilter
 
 @Configuration
 class CorsConfig(
-    @Value("\${gateway.cors.allowed-origins:http://localhost:5173,http://localhost:3000}")
+    @param:Value("\${gateway.cors.allowed-origins:http://localhost:5173,http://localhost:3000}")
     private val allowedOriginsRaw: String,
 ) {
     @Bean

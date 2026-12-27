@@ -36,8 +36,6 @@ services:
       dockerfile: auth/Dockerfile
       network: host
     restart: unless-stopped
-    ports:
-      - "${BACKEND_BIND:-127.0.0.1}:${BACKEND_PORT:-8081}:8081"
     environment:
       AUTH_JWT_SECRET: "${AUTH_JWT_SECRET:-marketplace-auth-default-secret-key-for-development-32bytes!}"
       AUTH_INTERNAL_TOKEN: "${AUTH_INTERNAL_TOKEN:-}"
@@ -60,8 +58,6 @@ services:
       dockerfile: catalog/Dockerfile
       network: host
     restart: unless-stopped
-    ports:
-      - "${CATALOG_BIND:-127.0.0.1}:${CATALOG_PORT:-8083}:8083"
     environment:
       # Внутри Compose обращаемся к Auth по имени сервиса.
       CATALOG_MEDIA_BASE_URL: http://media:8082
@@ -93,8 +89,6 @@ services:
       dockerfile: media/Dockerfile
       network: host
     restart: unless-stopped
-    ports:
-      - "${MEDIA_BIND:-127.0.0.1}:${MEDIA_PORT:-8082}:8082"
     environment:
       AUTH_JWT_SECRET: "${AUTH_JWT_SECRET:-marketplace-auth-default-secret-key-for-development-32bytes!}"
       AUTH_INTERNAL_TOKEN: "${AUTH_INTERNAL_TOKEN:-}"
@@ -129,8 +123,6 @@ services:
       dockerfile: commerce/Dockerfile
       network: host
     restart: unless-stopped
-    ports:
-      - "${COMMERCE_BIND:-127.0.0.1}:${COMMERCE_PORT:-8084}:8084"
     environment:
       AUTH_JWT_SECRET: "${AUTH_JWT_SECRET:-marketplace-auth-default-secret-key-for-development-32bytes!}"
       COMMERCE_CATALOG_BASE_URL: http://catalog:8083

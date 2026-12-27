@@ -1,0 +1,52 @@
+version: "3.9"
+
+# Partial stack for initial API Gateway rollout.
+# Does not reapply PostgreSQL, Auth, Catalog, Media, Commerce, or Frontend.
+networks:
+  traefik-public:
+    external: true
+  app-net:
+    external: true
+    name: marketplace_app-net
+
+services:
+  gateway:
+    image: ${GATEWAY_IMAGE:?Set GATEWAY_IMAGE}
+    environment:
+      SERVER_PORT: "8080"
+      GATEWAY_AUTH_BASE_URL: http://auth:8081
+      GATEWAY_CATALOG_BASE_URL: http://catalog:8083
+      GATEWAY_MEDIA_BASE_URL: http://media:8082
+      GATEWAY_COMMERCE_BASE_URL: http://commerce:8084
+      GATEWAY_CORS_ALLOWED_ORIGINS: https://${APP_DOMAIN:?Set APP_DOMAIN}
+      JAVA_TOOL_OPTIONS: -Xms64m -Xmx256m
+    networks:
+      - app-net
+      - traefik-public
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          memory: 384M
+      restart_policy:
+        condition: on-failure
+      update_config:
+        order: stop-first
+        failure_action: rollback
+        monitor: 30s
+      rollback_config:
+        order: stop-first
+      labels:
+        - "traefik.enable=true"
+        - "traefik.swarm.network=traefik-public"
+        - "traefik.http.routers.marketplace-gateway.rule=Host(`${APP_DOMAIN:?Set APP_DOMAIN}`) && PathPrefix(`/api/`)"
+        - "traefik.http.routers.marketplace-gateway.entrypoints=websecure"
+        - "traefik.http.routers.marketplace-gateway.tls.certresolver=letsencrypt"
+        - "traefik.http.routers.marketplace-gateway.priority=150"
+        - "traefik.http.services.marketplace-gateway.loadbalancer.server.port=8080"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "true > /dev/tcp/127.0.0.1/8080"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
