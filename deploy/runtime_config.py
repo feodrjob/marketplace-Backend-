@@ -122,6 +122,12 @@ def service_environments(c):
                   'MEDIA_S3_ACCESS_KEY': c['MINIO_ROOT_USER'], 'MEDIA_S3_SECRET_KEY': c['MINIO_ROOT_PASSWORD'],
                   'MEDIA_CORS_ALLOWED_ORIGINS': 'https://' + c['APP_DOMAIN'],
                   'MEDIA_CATALOG_INTERNAL_TOKEN': c['MEDIA_CATALOG_INTERNAL_TOKEN']},
+        'gateway': {'SERVER_PORT': '8080',
+                    'GATEWAY_AUTH_BASE_URL': 'http://auth:8081',
+                    'GATEWAY_CATALOG_BASE_URL': 'http://catalog:8083',
+                    'GATEWAY_MEDIA_BASE_URL': 'http://media:8082',
+                    'GATEWAY_COMMERCE_BASE_URL': 'http://commerce:8084',
+                    'GATEWAY_CORS_ALLOWED_ORIGINS': 'https://' + c['APP_DOMAIN']},
         'frontend': {'BACKEND_URL': c['BACKEND_URL']},
     }
 

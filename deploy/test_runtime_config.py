@@ -100,6 +100,20 @@ class RuntimeConfigTests(unittest.TestCase):
         self.assertIn('traefik.swarm.network=traefik-public', content)
         self.assertNotIn('traefik.docker.', content)
 
+    def test_gateway_environment_and_swarm_network_labels(self):
+        c = config()
+        gateway = runtime.service_environments(c)['gateway']
+        self.assertEqual(gateway['SERVER_PORT'], '8080')
+        self.assertEqual(gateway['GATEWAY_AUTH_BASE_URL'], 'http://auth:8081')
+        self.assertEqual(gateway['GATEWAY_CATALOG_BASE_URL'], 'http://catalog:8083')
+        self.assertEqual(gateway['GATEWAY_MEDIA_BASE_URL'], 'http://media:8082')
+        self.assertEqual(gateway['GATEWAY_COMMERCE_BASE_URL'], 'http://commerce:8084')
+        self.assertEqual(gateway['GATEWAY_CORS_ALLOWED_ORIGINS'], 'https://' + c['APP_DOMAIN'])
+        stack = Path(__file__).parents[1] / 'infra' / 'gateway-stack.yml'
+        content = stack.read_text()
+        self.assertIn('traefik.swarm.network=traefik-public', content)
+        self.assertNotIn('traefik.docker.', content)
+
     def test_missing_secret_fails_without_exposing_other_values(self):
         values = config()
         del values['AUTH_JWT_SECRET']
