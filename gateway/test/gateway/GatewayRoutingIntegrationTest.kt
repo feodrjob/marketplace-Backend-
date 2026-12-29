@@ -12,7 +12,6 @@ import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import java.net.InetSocketAddress
-import java.net.ServerSocket
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -98,6 +97,14 @@ class GatewayRoutingIntegrationTest {
     }
 
     @Test
+    fun `strips origin header before forwarding to downstream while returning cors header`() {
+        val res = get("/api/v1/favorites", mapOf("Origin" to "http://localhost:5173"))
+        assertEquals(200, res.statusCode())
+        assertEquals("http://localhost:5173", res.headers().firstValue("Access-Control-Allow-Origin").orElse(null))
+        assertTrue(res.body().endsWith("origin="), "Expected Origin to be stripped upstream, got: ${res.body()}")
+    }
+
+    @Test
     fun `exposes actuator health endpoint`() {
         val res = get("/actuator/health")
         assertEquals(200, res.statusCode())
@@ -115,7 +122,8 @@ class GatewayRoutingIntegrationTest {
             server.createContext("/") { exchange ->
                 val auth = exchange.requestHeaders.getFirst("Authorization") ?: ""
                 val reqId = exchange.requestHeaders.getFirst("X-Request-Id") ?: ""
-                val payload = "upstream=$name;path=${exchange.requestURI.path};auth=$auth;reqId=$reqId"
+                val origin = exchange.requestHeaders.getFirst("Origin") ?: ""
+                val payload = "upstream=$name;path=${exchange.requestURI.path};auth=$auth;reqId=$reqId;origin=$origin"
                     .toByteArray(StandardCharsets.UTF_8)
                 exchange.responseHeaders.add("Content-Type", "text/plain; charset=utf-8")
                 exchange.sendResponseHeaders(200, payload.size.toLong())
@@ -125,8 +133,6 @@ class GatewayRoutingIntegrationTest {
             return server
         }
 
-        private fun unusedPort(): Int = ServerSocket(0).use { it.localPort }
-
         @JvmStatic
         @DynamicPropertySource
         fun registerProperties(registry: DynamicPropertyRegistry) {
@@ -135,8 +141,6 @@ class GatewayRoutingIntegrationTest {
             registry.add("GATEWAY_CATALOG_BASE_URL") { "http://127.0.0.1:${catalogServer.address.port}" }
             registry.add("GATEWAY_MEDIA_BASE_URL") { "http://127.0.0.1:${mediaServer.address.port}" }
             registry.add("GATEWAY_COMMERCE_BASE_URL") { "http://127.0.0.1:${commerceServer.address.port}" }
-            // Keep unusedPort() referenced only if we add an offline upstream test later.
-            unusedPort()
         }
 
         @JvmStatic
