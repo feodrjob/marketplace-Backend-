@@ -1,0 +1,57 @@
+server:
+  port: ${SERVER_PORT:8080}
+  forward-headers-strategy: framework
+  error:
+    whitelabel:
+      enabled: false
+    include-message: never
+
+spring:
+  application:
+    name: gateway-service
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          http-client:
+            type: jdk
+            connect-timeout: ${GATEWAY_CONNECT_TIMEOUT:5s}
+            read-timeout: ${GATEWAY_READ_TIMEOUT:30s}
+          routes:
+            - id: auth-service
+              uri: ${GATEWAY_AUTH_BASE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/auth/**,/api/v1/users/**,/api/v1/sellers/**,/api/v1/admin/users/**,/api/v1/admin/sellers/**
+              filters:
+                - RemoveRequestHeader=Origin
+            - id: catalog-service
+              uri: ${GATEWAY_CATALOG_BASE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/catalog/**,/api/v1/products/**,/api/v1/categories/**,/api/v1/seller/products/**,/api/v1/seller/moderation/**,/api/v1/admin/products/**,/api/v1/admin/moderation/**,/api/v1/admin/reports/**,/api/v1/admin/reviews/**,/api/v1/favorites/**,/api/v1/reviews/**,/api/v1/reports/**
+              filters:
+                - RemoveRequestHeader=Origin
+            - id: media-service
+              uri: ${GATEWAY_MEDIA_BASE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/media/**
+              filters:
+                - RemoveRequestHeader=Origin
+            - id: commerce-service
+              uri: ${GATEWAY_COMMERCE_BASE_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/v1/cart/**,/api/v1/orders/**,/api/v1/seller/orders/**,/api/v1/admin/orders/**,/api/v1/wallet/**,/api/v1/admin/wallets/**
+              filters:
+                - RemoveRequestHeader=Origin
+
+gateway:
+  cors:
+    allowed-origins: ${GATEWAY_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never

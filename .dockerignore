@@ -13,6 +13,8 @@
 !media/**
 !commerce/
 !commerce/**
+!gateway/
+!gateway/**
 
 **/.git
 **/.gradle
