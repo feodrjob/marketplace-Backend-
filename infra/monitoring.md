@@ -22,20 +22,23 @@ docker compose -f infra/monitoring-local.yml down -v
 
 > Пароли и `htpasswd`-хеши **никогда не коммитятся в Git**.
 
-1. На ВМ сгенерируйте хеш для `TRAEFIK_DASHBOARD_USERS` (замените пароль на стойкий):
+1. На ВМ сгенерируйте хеш для `TRAEFIK_DASHBOARD_USERS` и сохраните в `/opt/marketplace/.env` в **одинарных кавычках** (чтобы `bash` не раскрывал `$` при `source`):
    ```bash
-   htpasswd -nbB admin 'ЗАМЕНИТЕ_НА_СИЛЬНЫЙ_ПАРОЛЬ' | sed 's/\$/\$\$/g'
+   sudo apt-get install -y apache2-utils   # если нет htpasswd
+   TRAEFIK_PASS=$(openssl rand -hex 16)
+   echo "Сохраните пароль в менеджер паролей: $TRAEFIK_PASS"
+   HASH=$(htpasswd -nbB admin "$TRAEFIK_PASS")
+   sed -i '/^TRAEFIK_DASHBOARD_USERS=/d' /opt/marketplace/.env
+   printf "TRAEFIK_DASHBOARD_USERS='%s'\n" "$HASH" >> /opt/marketplace/.env
    ```
-   *(Если `htpasswd` не установлен: `sudo apt-get install -y apache2-utils`.)*
-   Сохраните строку в `/opt/marketplace/.env` (или передайте через `export TRAEFIK_DASHBOARD_USERS='...'`).
 
 2. Скопируйте обновлённые `infra/traefik/traefik.yml`, `infra/traefik-stack.yml` и `infra/portainer-stack.yml` в `/opt/marketplace/infra/`.
 
 3. Примените стеки:
    ```bash
    set -a; source /opt/marketplace/.env; set +a
-   docker stack deploy -c /opt/marketplace/infra/traefik-stack.yml traefik
-   docker stack deploy -c /opt/marketplace/infra/portainer-stack.yml portainer
+   docker stack deploy --detach=false -c /opt/marketplace/infra/traefik-stack.yml traefik
+   docker stack deploy --detach=false -c /opt/marketplace/infra/portainer-stack.yml portainer
    ```
 
 4. Проверьте и инициализируйте:
