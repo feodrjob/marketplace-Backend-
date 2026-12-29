@@ -8,6 +8,7 @@ COPY media/ media/
 COPY auth/build.gradle auth/build.gradle
 COPY catalog/build.gradle catalog/build.gradle
 COPY commerce/build.gradle commerce/build.gradle
+COPY gateway/build.gradle gateway/build.gradle
 RUN --mount=type=cache,target=/root/.gradle \
     JAVA_TOOL_OPTIONS="-Djava.net.preferIPv4Stack=true" ./gradlew --no-daemon :media:bootJar
 
