@@ -9,7 +9,7 @@ volumes:
 
 services:
   traefik:
-    image: traefik:v2.11
+    image: traefik:v3.8.2
     ports:
       - target: 80
         published: 80
@@ -35,6 +35,16 @@ services:
         monitor: 15s
       rollback_config:
         order: stop-first
+      labels:
+        - "traefik.enable=true"
+        - "traefik.swarm.network=traefik-public"
+        - "traefik.http.routers.traefik-dashboard.rule=Host(`traefik.${APP_DOMAIN:?Set APP_DOMAIN}`)"
+        - "traefik.http.routers.traefik-dashboard.entrypoints=websecure"
+        - "traefik.http.routers.traefik-dashboard.tls.certresolver=letsencrypt"
+        - "traefik.http.routers.traefik-dashboard.service=api@internal"
+        - "traefik.http.routers.traefik-dashboard.middlewares=traefik-dashboard-auth"
+        - "traefik.http.middlewares.traefik-dashboard-auth.basicauth.users=${TRAEFIK_DASHBOARD_USERS:?Set TRAEFIK_DASHBOARD_USERS (htpasswd format)}"
+        - "traefik.http.services.traefik-dashboard.loadbalancer.server.port=8080"
     healthcheck:
       test: ["CMD", "traefik", "healthcheck", "--ping"]
       interval: 10s

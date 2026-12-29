@@ -1,0 +1,42 @@
+# Local verification stack for MAR-128 (Portainer CE + Traefik Dashboard with BasicAuth).
+# Usage:
+#   docker compose -f infra/monitoring-local.yml up -d
+#   curl -i http://127.0.0.1:8090/dashboard/          # expects 401
+#   curl -i -u admin:admin123 http://127.0.0.1:8090/dashboard/  # expects 200
+#   curl -i http://127.0.0.1:9009/                    # expects 200 (Portainer UI)
+# Stop and clean up:
+#   docker compose -f infra/monitoring-local.yml down -v
+services:
+  traefik-local:
+    image: traefik:v3.8.2
+    command:
+      - "--api.dashboard=true"
+      - "--api.insecure=false"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+      - "--ping=true"
+    ports:
+      - "127.0.0.1:8090:80"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.dashboard.rule=PathPrefix(`/api`) || PathPrefix(`/dashboard`)"
+      - "traefik.http.routers.dashboard.entrypoints=web"
+      - "traefik.http.routers.dashboard.service=api@internal"
+      - "traefik.http.routers.dashboard.middlewares=dashboard-auth"
+      # Local-only test hash for admin:admin123 (never used in production).
+      - "traefik.http.middlewares.dashboard-auth.basicauth.users=${TRAEFIK_LOCAL_USERS:-admin:{SHA}+GW1NiOxIf007lQmx5Llwzr4wic=}"
+
+  portainer-local:
+    image: portainer/portainer-ce:lts
+    command: -H unix:///var/run/docker.sock
+    ports:
+      - "127.0.0.1:9009:9000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_local_data:/data
+
+volumes:
+  portainer_local_data:
