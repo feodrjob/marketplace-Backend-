@@ -23,4 +23,8 @@ certificatesResolvers:
       httpChallenge:
         entryPoint: web
 
+api:
+  dashboard: true
+  insecure: false
+
 ping: {}
