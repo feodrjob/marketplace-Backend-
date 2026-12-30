@@ -10,6 +10,7 @@ import commerce.domain.repository.BonusTransactionRepository
 import commerce.domain.repository.CartRepository
 import commerce.domain.repository.CatalogProductLookup
 import commerce.domain.repository.IdempotencyRepository
+import commerce.domain.repository.OrderAnalytics
 import commerce.domain.repository.OrderRepository
 import commerce.domain.repository.TransactionRunner
 import commerce.domain.repository.WalletRepository
@@ -28,6 +29,7 @@ class CheckoutService(
     private val txRunner: TransactionRunner,
     private val splitter: OrderSplitMapper = OrderSplitMapper(),
     private val clock: Clock = Clock.systemUTC(),
+    private val analytics: OrderAnalytics = OrderAnalytics.NOOP,
 ) {
     fun checkout(
         buyerId: UUID,
@@ -39,7 +41,8 @@ class CheckoutService(
         }
         val requestHash = WalletService.sha256("CHECKOUT:$buyerId:${expectedTotalAmount ?: "none"}")
 
-        return txRunner.inTransaction {
+        var createdFreshly = false
+        val result = txRunner.inTransaction {
             val now = clock.instant()
             val wallet = wallets.findOrCreateForUpdate(buyerId, now)
 
@@ -120,6 +123,7 @@ class CheckoutService(
                     transactions = paymentRefs,
                 )
                 idempotency.saveCheckout(idempotencyKey, buyerId, requestHash, result, now)
+                createdFreshly = true
                 result
             } catch (ex: Throwable) {
                 try {
@@ -130,5 +134,9 @@ class CheckoutService(
                 throw ex
             }
         }
+        if (createdFreshly) {
+            result.orders.forEach { analytics.trackOrderCreated(it) }
+        }
+        return result
     }
 }
