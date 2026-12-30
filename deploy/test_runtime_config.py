@@ -43,6 +43,8 @@ class RuntimeConfigTests(unittest.TestCase):
         self.assertEqual(catalog['CATALOG_COMMERCE_BASE_URL'], 'http://commerce:8084')
         self.assertEqual(commerce['COMMERCE_CATALOG_BASE_URL'], 'http://catalog:8083')
         self.assertEqual(commerce['COMMERCE_CORS_ALLOWED_ORIGINS'], 'https://' + c['APP_DOMAIN'])
+        self.assertEqual(commerce['POSTHOG_PROJECT_KEY'], '')
+        self.assertEqual(commerce['POSTHOG_HOST'], 'https://eu.i.posthog.com')
         for invalid in ('', 'short'):
             with self.assertRaisesRegex(runtime.ConfigError, 'CATALOG_COMMERCE_INTERNAL_TOKEN'):
                 runtime.validate({**c, 'CATALOG_COMMERCE_INTERNAL_TOKEN': invalid})

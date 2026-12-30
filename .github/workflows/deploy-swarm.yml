@@ -50,6 +50,8 @@ jobs:
           MEDIA_CATALOG_INTERNAL_TOKEN: ${{ secrets.MEDIA_CATALOG_INTERNAL_TOKEN }}
           CATALOG_COMMERCE_INTERNAL_TOKEN: ${{ secrets.CATALOG_COMMERCE_INTERNAL_TOKEN }}
           BACKEND_URL: ${{ vars.BACKEND_URL || 'http://auth:8081' }}
+          POSTHOG_PROJECT_KEY: ${{ vars.POSTHOG_PROJECT_KEY || '' }}
+          POSTHOG_HOST: ${{ vars.POSTHOG_HOST || 'https://eu.i.posthog.com' }}
         run: python3 deploy/runtime_config.py pack
 
       - name: Prepare release and source fingerprints
