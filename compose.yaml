@@ -39,6 +39,8 @@ services:
     environment:
       AUTH_JWT_SECRET: "${AUTH_JWT_SECRET:-marketplace-auth-default-secret-key-for-development-32bytes!}"
       AUTH_INTERNAL_TOKEN: "${AUTH_INTERNAL_TOKEN:-}"
+      AUTH_COMMERCE_BASE_URL: http://commerce:8084
+      CATALOG_COMMERCE_INTERNAL_TOKEN: "${CATALOG_COMMERCE_INTERNAL_TOKEN:-}"
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/marketplace
       SPRING_DATASOURCE_USERNAME: marketplace
       SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"

@@ -41,6 +41,8 @@ class RuntimeConfigTests(unittest.TestCase):
             self.assertEqual(catalog[key], commerce[key])
         self.assertTrue(commerce['SPRING_DATASOURCE_URL'].endswith('?currentSchema=commerce,public'))
         self.assertEqual(catalog['CATALOG_COMMERCE_BASE_URL'], 'http://commerce:8084')
+        self.assertEqual(environments['auth']['AUTH_COMMERCE_BASE_URL'], 'http://commerce:8084')
+        self.assertEqual(environments['auth']['CATALOG_COMMERCE_INTERNAL_TOKEN'], c['CATALOG_COMMERCE_INTERNAL_TOKEN'])
         self.assertEqual(commerce['COMMERCE_CATALOG_BASE_URL'], 'http://catalog:8083')
         self.assertEqual(commerce['COMMERCE_CORS_ALLOWED_ORIGINS'], 'https://' + c['APP_DOMAIN'])
         self.assertEqual(commerce['POSTHOG_PROJECT_KEY'], '')

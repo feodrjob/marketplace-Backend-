@@ -105,7 +105,9 @@ def service_environments(c):
     }
     return {
         'postgres': {key: c[key] for key in ('POSTGRES_USER', 'POSTGRES_DB', 'POSTGRES_PASSWORD')},
-        'auth': database,
+        'auth': {**database,
+                 'AUTH_COMMERCE_BASE_URL': 'http://commerce:8084',
+                 'CATALOG_COMMERCE_INTERNAL_TOKEN': c['CATALOG_COMMERCE_INTERNAL_TOKEN']},
         'catalog': {**database,
                     'SPRING_DATASOURCE_URL': database['SPRING_DATASOURCE_URL'] + '?currentSchema=catalog,public',
                     'CATALOG_AUTH_BASE_URL': 'http://auth:8081',
