@@ -22,6 +22,9 @@ commerce:
     internal-token: ${CATALOG_COMMERCE_INTERNAL_TOKEN:}
     connect-timeout: ${COMMERCE_CATALOG_CONNECT_TIMEOUT:2s}
     read-timeout: ${COMMERCE_CATALOG_READ_TIMEOUT:3s}
+  posthog:
+    project-key: ${POSTHOG_PROJECT_KEY:}
+    host: ${POSTHOG_HOST:https://eu.i.posthog.com}
 
 spring:
   jackson:

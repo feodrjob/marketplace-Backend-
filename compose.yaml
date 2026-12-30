@@ -127,6 +127,8 @@ services:
       AUTH_JWT_SECRET: "${AUTH_JWT_SECRET:-marketplace-auth-default-secret-key-for-development-32bytes!}"
       COMMERCE_CATALOG_BASE_URL: http://catalog:8083
       CATALOG_COMMERCE_INTERNAL_TOKEN: "${CATALOG_COMMERCE_INTERNAL_TOKEN:-}"
+      POSTHOG_PROJECT_KEY: "${POSTHOG_PROJECT_KEY:-}"
+      POSTHOG_HOST: "${POSTHOG_HOST:-https://eu.i.posthog.com}"
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/marketplace?currentSchema=commerce,public
       SPRING_DATASOURCE_USERNAME: marketplace
       SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"

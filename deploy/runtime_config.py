@@ -14,10 +14,12 @@ import time
 DEFAULTS = {
     'POSTGRES_USER': 'marketplace', 'POSTGRES_DB': 'marketplace',
     'MINIO_ROOT_USER': 'marketplacemedia', 'BACKEND_URL': 'http://auth:8081',
+    'POSTHOG_HOST': 'https://eu.i.posthog.com',
 }
+OPTIONAL = ('POSTHOG_PROJECT_KEY',)
 REQUIRED = ('APP_DOMAIN', 'POSTGRES_PASSWORD', 'AUTH_JWT_SECRET',
             'MINIO_ROOT_PASSWORD', 'MEDIA_CATALOG_INTERNAL_TOKEN', 'CATALOG_COMMERCE_INTERNAL_TOKEN')
-KEYS = set(DEFAULTS) | set(REQUIRED)
+KEYS = set(DEFAULTS) | set(REQUIRED) | set(OPTIONAL)
 MEDIA_KEYS = {'MINIO_ROOT_USER', 'MINIO_ROOT_PASSWORD', 'MEDIA_CATALOG_INTERNAL_TOKEN'}
 CATALOG_ROUTER_RULE = 'traefik.http.routers.marketplace-catalog.rule'
 FAVORITES_MATCHERS = 'Path(`/api/v1/favorites`) || PathPrefix(`/api/v1/favorites/`)'
@@ -30,7 +32,9 @@ class ConfigError(Exception):
 def validate(source):
     config = {key: source.get(key) or DEFAULTS.get(key, '') for key in KEYS}
     for key, value in config.items():
-        if not isinstance(value, str) or not value or any(c in value for c in '\r\n\0'):
+        if not isinstance(value, str) or any(c in value for c in '\r\n\0'):
+            raise ConfigError(f'{key}: required single-line value is missing or invalid')
+        if key not in OPTIONAL and not value:
             raise ConfigError(f'{key}: required single-line value is missing or invalid')
     if not re.fullmatch(r'(?=.{1,253}$)[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?', config['APP_DOMAIN']):
         raise ConfigError('APP_DOMAIN: use a hostname without scheme, path or port')
@@ -114,6 +118,8 @@ def service_environments(c):
                      'COMMERCE_CATALOG_BASE_URL': 'http://catalog:8083',
                      'CATALOG_COMMERCE_INTERNAL_TOKEN': c['CATALOG_COMMERCE_INTERNAL_TOKEN'],
                      'COMMERCE_CORS_ALLOWED_ORIGINS': 'https://' + c['APP_DOMAIN'],
+                     'POSTHOG_PROJECT_KEY': c['POSTHOG_PROJECT_KEY'],
+                     'POSTHOG_HOST': c['POSTHOG_HOST'],
                      'SERVER_FORWARD_HEADERS_STRATEGY': 'framework'},
         'minio': {'MINIO_ROOT_USER': c['MINIO_ROOT_USER'], 'MINIO_ROOT_PASSWORD': c['MINIO_ROOT_PASSWORD'],
                   'MINIO_API_CORS_ALLOW_ORIGIN': 'https://' + c['APP_DOMAIN']},

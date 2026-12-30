@@ -12,6 +12,7 @@ import commerce.domain.model.SellerOrderStats
 import commerce.domain.model.StockChangeItem
 import commerce.domain.repository.BonusTransactionRepository
 import commerce.domain.repository.CatalogProductLookup
+import commerce.domain.repository.OrderAnalytics
 import commerce.domain.repository.OrderRepository
 import commerce.domain.repository.TransactionRunner
 import commerce.domain.repository.WalletRepository
@@ -28,6 +29,7 @@ class OrderService(
     private val catalog: CatalogProductLookup,
     private val txRunner: TransactionRunner,
     private val clock: Clock = Clock.systemUTC(),
+    private val analytics: OrderAnalytics = OrderAnalytics.NOOP,
 ) {
     fun listBuyerOrders(buyerId: UUID, query: BuyerOrderQuery): OrderPage =
         orders.findBuyerOrders(buyerId, query)
@@ -41,7 +43,8 @@ class OrderService(
     }
 
     fun cancelOrder(buyerId: UUID, orderId: UUID): OrderModel {
-        return txRunner.inTransaction {
+        var previousStatus: OrderStatus? = null
+        val updated = txRunner.inTransaction {
             val now = clock.instant()
             val order = orders.findByIdForUpdate(orderId) ?: throw ResourceNotFoundException("Заказ не найден")
             if (order.buyerId != buyerId) {
@@ -50,6 +53,7 @@ class OrderService(
             if (order.status != OrderStatus.PAID && order.status != OrderStatus.IN_PROGRESS) {
                 throw BusinessConflictException("Заказ в статусе ${order.status} нельзя отменить")
             }
+            previousStatus = order.status
 
             val updatedOrder = orders.updateStatus(order.id, OrderStatus.CANCELLED, now)
             val wallet = wallets.findOrCreateForUpdate(buyerId, now)
@@ -70,6 +74,8 @@ class OrderService(
             catalog.releaseStock(order.items.map { StockChangeItem(it.productId, it.quantity) })
             updatedOrder
         }
+        previousStatus?.let { analytics.trackOrderStatusChanged(updated, it) }
+        return updated
     }
 
     fun listSellerOrders(sellerId: UUID, query: SellerOrderQuery): OrderPage =
@@ -86,15 +92,19 @@ class OrderService(
     fun getSellerStats(sellerId: UUID): SellerOrderStats = orders.getSellerStats(sellerId)
 
     fun updateSellerOrderStatus(sellerId: UUID, orderId: UUID, targetStatus: OrderStatus): OrderModel {
-        return txRunner.inTransaction {
+        var previousStatus: OrderStatus? = null
+        val updated = txRunner.inTransaction {
             val now = clock.instant()
             val order = orders.findByIdForUpdate(orderId) ?: throw ResourceNotFoundException("Заказ не найден")
             if (order.sellerId != sellerId) {
                 throw CommerceAccessDeniedException("Доступ к заказу другого продавца запрещён")
             }
             validateTransition(order.status, targetStatus)
+            previousStatus = order.status
             orders.updateStatus(order.id, targetStatus, now)
         }
+        previousStatus?.let { analytics.trackOrderStatusChanged(updated, it) }
+        return updated
     }
 
     fun listAdminOrders(query: AdminOrderQuery): OrderPage = orders.findAdminOrders(query)
@@ -103,12 +113,16 @@ class OrderService(
         orders.findById(orderId) ?: throw ResourceNotFoundException("Заказ не найден")
 
     fun updateAdminOrderStatus(orderId: UUID, targetStatus: OrderStatus): OrderModel {
-        return txRunner.inTransaction {
+        var previousStatus: OrderStatus? = null
+        val updated = txRunner.inTransaction {
             val now = clock.instant()
             val order = orders.findByIdForUpdate(orderId) ?: throw ResourceNotFoundException("Заказ не найден")
             validateTransition(order.status, targetStatus)
+            previousStatus = order.status
             orders.updateStatus(order.id, targetStatus, now)
         }
+        previousStatus?.let { analytics.trackOrderStatusChanged(updated, it) }
+        return updated
     }
 
     fun hasProductOrders(productId: UUID): Boolean = orders.existsByProductId(productId)
