@@ -39,7 +39,14 @@ class AdminSellerDirectoryIntegrationTest {
     @Test fun requiresAdminAndBoundsParameters() {
         assertEquals(401, call("").statusCode())
         assertEquals(403, call("", "ROLE_SELLER").statusCode())
-        assertEquals(403, call("", "ROLE_BUYER").statusCode())
+        val forbidden = call("", "ROLE_BUYER")
+        assertEquals(403, forbidden.statusCode())
+        assertTrue(forbidden.headers().firstValue("Content-Type").get().startsWith("application/problem+json"))
+        val problem = json.readTree(forbidden.body())
+        assertEquals("about:blank", problem["type"].asText())
+        assertEquals(403, problem["status"].asInt())
+        assertEquals("Доступ запрещён", problem["title"].asText())
+        assertEquals("Недостаточно прав для выполнения операции", problem["detail"].asText())
         for (query in listOf("size=101", "page=-1", "size=x", "q=a&q=b", "unknown=1")) {
             val response = call(query, "ROLE_ADMIN")
             assertEquals(400, response.statusCode(), response.body())

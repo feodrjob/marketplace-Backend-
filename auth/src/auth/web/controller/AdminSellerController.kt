@@ -3,6 +3,7 @@ package auth.web.controller
 import auth.domain.repository.SellerDirectory
 import auth.domain.repository.SellerOptionPage
 import auth.web.dto.error.ProblemResponse
+import auth.web.exception.RussianErrors
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.*
 import org.springframework.util.MultiValueMap
@@ -41,5 +42,5 @@ class AdminSellerExceptionHandler {
     fun unavailable(request: HttpServletRequest) = problem(503, "Service Unavailable", "Seller directory unavailable", request)
     private fun problem(status: Int, title: String, detail: String, request: HttpServletRequest): ResponseEntity<ProblemResponse> =
         ResponseEntity.status(status).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(ProblemResponse.builder()
-            .type("about:blank").title(title).status(status).detail(detail).instance(request.requestURI).timestamp(Instant.now()).build())
+            .type("about:blank").title(RussianErrors.translate(title)).status(status).detail(RussianErrors.translate(detail)).instance(request.requestURI).timestamp(Instant.now()).build())
 }
