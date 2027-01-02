@@ -24,7 +24,10 @@ services:
       - app-net
       - traefik-public
     deploy:
-      replicas: 1
+      replicas: 2
+      placement:
+        preferences:
+          - spread: node.id
       resources:
         limits:
           memory: 512M
