@@ -21,6 +21,9 @@ services:
     volumes:
       - media_data:/data
     deploy:
+      placement:
+        constraints:
+          - node.role == manager
       restart_policy:
         condition: on-failure
       update_config:

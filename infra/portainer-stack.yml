@@ -1,6 +1,6 @@
 version: "3.9"
 
-# Standalone stack for Portainer CE (Docker Swarm UI and log viewer).
+# Standalone stack for Portainer BE (Docker Swarm UI and log viewer).
 # Deploy separately from the marketplace application stack:
 #   docker stack deploy -c /opt/marketplace/infra/portainer-stack.yml portainer
 networks:
@@ -12,7 +12,7 @@ volumes:
 
 services:
   portainer:
-    image: portainer/portainer-ce:lts
+    image: portainer/portainer-ee:lts
     command: -H unix:///var/run/docker.sock
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock

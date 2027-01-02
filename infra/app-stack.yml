@@ -6,6 +6,8 @@ networks:
   app-net:
     driver: overlay
     internal: true
+    driver_opts:
+      com.docker.network.driver.mtu: "1200"
   egress-net:
     external: true
     name: marketplace_egress-net
@@ -27,6 +29,9 @@ services:
     networks:
       - app-net
     deploy:
+      placement:
+        constraints:
+          - node.role == manager
       restart_policy:
         condition: on-failure
       update_config:
