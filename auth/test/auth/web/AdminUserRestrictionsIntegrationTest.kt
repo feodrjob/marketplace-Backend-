@@ -88,7 +88,7 @@ class AdminUserRestrictionsIntegrationTest {
         val banned = call(
             "POST",
             "/api/v1/admin/users/$buyer/restrictions",
-            """{"type":"LOGIN","reason":"fraud","expiresAt":"2027-01-01T00:00:00Z"}""",
+            """{"type":"LOGIN","reason":"fraud","expiresAt":"${Instant.now().plusSeconds(30L * 86400)}"}""",
             token(admin, "ROLE_ADMIN"),
         )
         assertEquals(200, banned.statusCode(), banned.body())
