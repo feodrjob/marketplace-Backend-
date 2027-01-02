@@ -11,6 +11,7 @@ import auth.web.dto.user.UpdateProfileRequest;
 import auth.web.dto.user.UserProfileResponse;
 import auth.web.dto.user.UserRestrictionResponse;
 import auth.web.mapper.AuthDtoMapper;
+import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -71,7 +72,7 @@ public class UserController {
     @ApiResponse(responseCode = "422", description = "Поля недопустимы для текущей роли или содержат невалидные значения.")
     public ResponseEntity<UserProfileResponse> updateCurrentUser(
             @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authHeader,
-            @RequestBody(required = false) UpdateProfileRequest request
+            @Valid @RequestBody(required = false) UpdateProfileRequest request
     ) {
         String token = extractBearerToken(authHeader);
         ProfilePatch patch = mapper.toPatch(request);

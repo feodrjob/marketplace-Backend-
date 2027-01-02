@@ -4,6 +4,7 @@ import auth.common.enums.ThemePreference;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -14,6 +15,7 @@ import lombok.Setter;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class UpdateProfileRequest {
 
+    @Size(max = 255, message = "Имя должно содержать не более 255 символов")
     private String fullName;
     @JsonIgnore
     private boolean fullNameSpecified;
